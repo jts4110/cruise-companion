@@ -1,0 +1,91 @@
+# Cruise Companion - Database Schema
+
+## Entity Relationship Diagram
+
+auth.users (Supabase managed)
+    │ one-to-many
+    ▼
+  trips ──one-to-many──► ports ──one-to-many──► excursions
+    │
+    └──one-to-many──► packing_items
+
+Every table also stores user_id pointing at auth.users.
+
+## Tables
+
+### `trips`
+**Purpose:** One row per cruise.
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | uuid | PK, DEFAULT gen_random_uuid() | Primary key |
+| user_id | uuid | NOT NULL, DEFAULT auth.uid(), REFERENCES auth.users(id) ON DELETE CASCADE | Owner |
+| name | text | NOT NULL | Trip name |
+| ship_name | text | | Optional |
+| start_date | date | NOT NULL | |
+| end_date | date | NOT NULL | |
+| cover_photo_path | text | | Path in Storage, optional |
+| created_at | timestamptz | DEFAULT now() | |
+
+### `ports`
+**Purpose:** One row per port day.
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | uuid | PK, DEFAULT gen_random_uuid() | |
+| user_id | uuid | NOT NULL, DEFAULT auth.uid(), REFERENCES auth.users(id) ON DELETE CASCADE | Owner |
+| trip_id | uuid | NOT NULL, REFERENCES trips(id) ON DELETE CASCADE | Parent trip |
+| name | text | NOT NULL | Port name |
+| country | text | | |
+| latitude | float8 | NOT NULL | For map and forecast |
+| longitude | float8 | NOT NULL | |
+| time_zone | text | NOT NULL | e.g. America/Jamaica |
+| arrival_at | timestamptz | NOT NULL | Also used for ordering |
+| all_aboard_at | timestamptz | NOT NULL | When to be back on the ship |
+| notes | text | | |
+| created_at | timestamptz | DEFAULT now() | |
+
+### `excursions`
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | uuid | PK, DEFAULT gen_random_uuid() | |
+| user_id | uuid | NOT NULL, DEFAULT auth.uid(), REFERENCES auth.users(id) ON DELETE CASCADE | Owner |
+| port_id | uuid | NOT NULL, REFERENCES ports(id) ON DELETE CASCADE | |
+| title | text | NOT NULL | |
+| starts_at | timestamptz | | |
+| cost | float8 | | |
+| is_booked | bool | NOT NULL, DEFAULT false | |
+| notes | text | | |
+
+### `packing_items`
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| id | uuid | PK, DEFAULT gen_random_uuid() | |
+| user_id | uuid | NOT NULL, DEFAULT auth.uid(), REFERENCES auth.users(id) ON DELETE CASCADE | Owner |
+| trip_id | uuid | NOT NULL, REFERENCES trips(id) ON DELETE CASCADE | |
+| title | text | NOT NULL | |
+| category | text | | |
+| is_packed | bool | NOT NULL, DEFAULT false | |
+
+## RLS Policies (same on all four tables)
+- SELECT: own rows only, auth.uid() = user_id
+- INSERT: own rows only, WITH CHECK auth.uid() = user_id
+- UPDATE: own rows only, USING and WITH CHECK auth.uid() = user_id
+- DELETE: own rows only, auth.uid() = user_id
+
+## Storage
+Bucket trip-covers (private), files at {user_id}/{trip_id}.jpg, with policies limiting each user to their own folder.
+
+## Edge Cases
+- User deletes account: everything cascades away
+- Trip deleted: its ports, excursions, and packing items are deleted
+- Port edited: its notification is cancelled and rescheduled
+- Port outside forecast range: the UI shows a fallback message
+
+## Notes
+
+### Indexing
+Indexes on ports.trip_id, excursions.port_id, and packing_items.trip_id.
+
+### Future Considerations
+The policies only check a row's own user_id, so a malicious client could point a port at someone else's trip id. Before shipping publicly, add a check that the parent trip belongs to the user. Realtime sharing would need a trip_members table.

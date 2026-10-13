@@ -1,0 +1,10 @@
+//
+//  Production.xcconfig
+//  CruiseCompanion
+//
+//  Created by Jonathan Smith on 10/13/26.
+//
+
+SUPABASE_URL = https://qimnhdaaxpusdqchcadx.supabase.co/rest/v1/
+SUPABASE_ANON_KEY = sb_publishable_cw4dgF-WPaBS49zvHWk6yw_lf7OQJPD
+APP_ENVIRONMENT = production

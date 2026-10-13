@@ -1,0 +1,100 @@
+# Cruise Companion - Technical Stack
+
+## Core Technologies
+
+| Technology | Purpose |
+|------------|---------|
+| SwiftUI | UI framework |
+| Supabase | Backend (auth, database, file storage) |
+| Swift Package Manager | Dependency management |
+| MapKit | Port search, maps |
+| UserNotifications | Local all-aboard alerts |
+| PhotosUI | Picking a trip cover photo |
+
+## Third-Party Frameworks
+
+### Kingfisher
+
+**Purpose:** Downloads and caches the trip cover photos stored in Supabase Storage.
+
+**Repository:** https://github.com/onevcat/Kingfisher
+
+**Version:** Up to Next Major from [version Xcode resolves]
+
+**License:** MIT
+
+**Why this framework:**
+The trips list shows a photo for every trip, and without caching it would re-download each one on every scroll. Kingfisher handles memory and disk caching, placeholders, and background loading, and I already used it in the Bookshelf project.
+
+**Key features we'll use:**
+- KFImage with placeholder and fade
+- Disk and memory caching
+
+### supabase-swift
+
+**Purpose:** Official client for auth, database, and storage.
+
+**Repository:** https://github.com/supabase/supabase-swift
+
+**Version:** Up to Next Major
+
+**Why this framework:** It is the supported way to talk to Supabase from Swift.
+
+---
+
+## External APIs
+
+### Open-Meteo
+
+**Purpose:** Daily weather forecast for a port's coordinates, so users know what to plan and pack.
+
+**Documentation:** https://open-meteo.com/en/docs
+
+**Authentication:** None
+
+**Rate Limits:** Roughly 10,000 calls per day on the free non-commercial tier.
+
+**Endpoints we'll use:**
+
+| Endpoint | Purpose |
+|----------|---------|
+| GET https://api.open-meteo.com/v1/forecast | Daily forecast for latitude, longitude, and a date range, with timezone=auto and temperature in Fahrenheit |
+
+**Fallback strategy:**
+All weather calls go through WeatherServiceProtocol, so the provider can be swapped (WeatherKit is the planned alternate). When a port date is outside the forecast window, the UI shows "Forecast available closer to the date." Network errors show a friendly retry.
+
+**Error Handling:**
+- Date outside forecast range: show the fallback message
+- 429 rate limited: show a retry message
+- Network failure: show the friendly error screen with Try Again
+
+---
+
+## Architecture Decisions
+
+### Weather behind a protocol
+**Context:** Open-Meteo's free tier is non-commercial only, and WeatherKit needs a developer team.
+**Decision:** WeatherServiceProtocol with OpenMeteoWeatherService as the default.
+**Rationale:** Swapping providers later means changing one file.
+**Consequences:** One extra protocol file.
+
+### user_id on every table
+**Context:** Child tables could inherit ownership through their parent trip.
+**Decision:** Every table stores its own user_id.
+**Rationale:** One simple RLS policy on all four tables that is easy to test.
+**Consequences:** A little redundant data.
+
+### Store ports with their time zone
+**Context:** Arrival and all-aboard times are in the port's local time, not the phone's.
+**Decision:** Store a time_zone identifier and convert entered times to a UTC timestamp.
+**Rationale:** The alert fires at the right instant even when the phone is in a different zone.
+
+## Integration Complexity
+
+| Integration | Complexity | Risk | Notes |
+|-------------|------------|------|-------|
+| Kingfisher | Low | Low | Used in Bookshelf already |
+| Open-Meteo | Medium | Low | No auth, need to map weather codes to icons |
+| MapKit search | Medium | Medium | Need time zone from the result |
+| Notifications | Medium | Medium | Edit and cancel must stay in sync |
+| Supabase Storage | Medium | Medium | New to me, needs bucket policies |

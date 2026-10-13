@@ -1,0 +1,38 @@
+# Cruise Companion - Project Concept
+
+## One-Sentence Description
+Cruise Companion helps first-time and occasional cruisers never miss the ship by keeping each port's forecast, map, excursions, and all-aboard alert in one place.
+
+## Problem Statement
+Cruise plans end up scattered across screenshots, emails, and notes apps. Every day brings a new port with different weather and a departure time that will not wait, so one missed detail can mean missing the ship.
+
+## Target User
+Maria, 34, is taking her first 7-night Caribbean cruise with her husband and two kids. She has excursion confirmations in her email, a packing list in her notes app, and no idea what the weather will be at the third port.
+
+## Core Features (MVP)
+- [ ] Sign up, sign in, and sign out, with each user seeing only their own trips
+- [ ] Create and delete trips
+- [ ] Add ports to a trip by searching for them (MapKit) with arrival and all-aboard times
+- [ ] Port detail with a map and a daily forecast
+- [ ] All-aboard notification scheduled for every port
+
+## Should Have
+- [ ] Excursions list per port
+- [ ] Packing list per trip
+- [ ] Trip cover photo (Supabase Storage plus Kingfisher)
+
+## Technical Requirements
+- [ ] Supabase Auth
+- [ ] Supabase Database
+- [ ] Third-party framework: Kingfisher
+- [ ] MVVM + Service Layer
+- [ ] Environment Configuration (Development and Production xcconfig)
+- [ ] Flex requirement: External API (Open-Meteo)
+
+## Future Features (Post-MVP)
+- Nearby places search at each port
+- Trip countdown on the trips list
+- WeatherKit as an alternate weather provider
+- SwiftData offline cache
+- Sharing a trip with family or friends (Supabase Realtime)
+- Excursion budget totals
