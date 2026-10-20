@@ -8,7 +8,7 @@
 import Foundation
 import Supabase
 
-// Same idea as TripService, but for ports. Placeholder for now.
+// Placeholder for now.
 class PortService: PortServiceProtocol {
 
     func fetchPorts(tripId: UUID) async throws -> [Port] {

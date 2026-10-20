@@ -8,7 +8,7 @@
 import Foundation
 
 // Matches the trips table in DATABASE_SCHEMA.md
-struct Trip: Codable, Identifiable {
+struct Trip: Codable, Identifiable, Hashable {
     let id: UUID
     let userId: UUID
     var name: String

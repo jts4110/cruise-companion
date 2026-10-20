@@ -8,11 +8,18 @@
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(AuthService.self) private var authService
+
     var body: some View {
-        VStack {
-            Text("Environment: \(AppConfig.environment.rawValue)")
-            Text("Supabase URL: \(AppConfig.supabaseURL.absoluteString)")
+        Group {
+            if authService.isRestoringSession {
+                ProgressView()
+            } else if authService.isAuthenticated {
+                TripsListView()
+            } else {
+                AuthView(authService: authService)
+            }
         }
-        .padding()
+        .animation(.default, value: authService.isAuthenticated)
     }
 }

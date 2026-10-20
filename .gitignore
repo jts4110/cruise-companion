@@ -38,3 +38,5 @@ Pods/
 # Temporary files
 *.swp
 *~
+CruiseCompanion/Config/Development.xcconfig
+CruiseCompanion/Config/Production.xcconfig

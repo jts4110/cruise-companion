@@ -8,21 +8,31 @@
 import Foundation
 import Supabase
 
-// The only class that will talk to Supabase about trips. Placeholder for now.
+// The only class that talks to Supabase about trips.
+// RLS filters rows to the signed-in user, and user_id fills in automatically.
 class TripService: TripServiceProtocol {
 
     func fetchTrips() async throws -> [Trip] {
-        // TODO: Implement in Week 4
-        fatalError("Not implemented")
+        try await supabase
+            .from("trips")
+            .select()
+            .order("start_date", ascending: true)
+            .execute()
+            .value
     }
 
     func addTrip(_ trip: NewTrip) async throws {
-        // TODO: Implement in Week 4
-        fatalError("Not implemented")
+        try await supabase
+            .from("trips")
+            .insert(trip)
+            .execute()
     }
 
     func deleteTrip(id: UUID) async throws {
-        // TODO: Implement in Week 4
-        fatalError("Not implemented")
+        try await supabase
+            .from("trips")
+            .delete()
+            .eq("id", value: id)
+            .execute()
     }
 }

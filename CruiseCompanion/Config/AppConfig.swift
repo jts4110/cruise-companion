@@ -14,10 +14,12 @@ enum AppEnvironment: String {
 // directly and nothing secret is typed into Swift code.
 struct AppConfig {
     static var supabaseURL: URL {
-        guard let urlString = Bundle.main.infoDictionary?["SUPABASE_URL"] as? String,
-              let url = URL(string: urlString) else {
-            // Missing config means the app can't work, so crash early with a clear message
-            fatalError("SUPABASE_URL not configured in Info.plist")
+        guard let rawHost = Bundle.main.infoDictionary?["SUPABASE_HOST"] as? String else {
+            fatalError("SUPABASE_HOST not configured in Info.plist")
+        }
+        let host = rawHost.trimmingCharacters(in: .whitespaces)
+        guard !host.isEmpty, let url = URL(string: "https://\(host)") else {
+            fatalError("SUPABASE_HOST is not a valid host: '\(rawHost)'")
         }
         return url
     }

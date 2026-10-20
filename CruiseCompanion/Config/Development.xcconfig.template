@@ -1,0 +1,4 @@
+// Copy to Development.xcconfig and fill in your own values. Never commit the real file.
+SUPABASE_HOST = your-project-ref.supabase.co
+SUPABASE_ANON_KEY = your-publishable-key
+APP_ENVIRONMENT = development
