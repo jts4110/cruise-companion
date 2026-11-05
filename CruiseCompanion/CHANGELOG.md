@@ -1,6 +1,72 @@
 # Cruise Companion Change Log
 
-## Week 4 - Oct 19, 2026
+## Week 1 - Nov 5, 2026 - Core Features
+ 
+### Added
+- Ports: `PortService` (fetch by trip, add, delete) and `PortsViewModel`
+- Port search with MapKit (`MapKitPortSearchService`) behind `PortSearchServiceProtocol`. Results are biased toward cruise ports and show the city under each name.
+- Time zone handling: each port stores an IANA time zone identifier. If MapKit does not provide one, the app falls back to a reverse-geocode lookup, and if that fails the user picks a zone manually.
+- Add Port screen: search, then set arrival and all-aboard times with date pickers that run on the **port's** clock. It shows the all-aboard time in both the port's zone and the phone's zone, and requires all aboard to be after arrival.
+- Ports list on Trip Detail, sorted by arrival, with swipe-to-delete confirmation and loading, empty, and error states with retry
+- Port Detail screen: map, schedule in port time and phone time, forecast, and notes
+- Weather: `OpenMeteoWeatherService` behind `WeatherServiceProtocol`. It handles dates too far ahead ("Forecast available closer to the date"), dates in the past, and network failures with a retry button. Weather codes are mapped to text and SF Symbols.
+- Explore map: nearby places (Food & Drink, Sights, Beaches, Shopping) from MapKit points of interest, a "Search this area" button after panning, and a place card with call, website, Apple Maps details, and walking directions
+- `UserFacingError` helper so every screen shows the same friendly messages, and a `Date` helper for showing times in a port's time zone
+
+### Changed
+- `WeatherServiceProtocol.forecast` now takes a `TimeZone`, because "which day" depends on the port's calendar, not the phone's
+- `Trip` and `Port` conform to `Hashable` for navigation, and `Port` has a `portTimeZone` helper
+- Port search adds "cruise port" to the query first and falls back to the plain text when nothing is found
+
+### Fixed
+- Supabase project paused after several days of inactivity, which showed as "Network error" on sign in (restored from the dashboard)
+- `Port.swift` was damaged by a bad paste, causing "Port is ambiguous" compile errors (file restored)
+
+### In Progress
+- Packing List is still a placeholder screen
+- Editing an existing trip or port (create, read, and delete work)
+- Excursions screen (the model and table exist, but there is no UI yet)
+
+### Known Issues
+- [ ] The free-tier Supabase project pauses after about a week of inactivity, which shows as "Network error" on sign in
+- [ ] Place and port search use Apple Maps data. Some queries return streets instead of ports, and hours, photos, and reviews are only available through the Details button, which opens Apple Maps.
+- [ ] Phone calls from the place card cannot be tested in the simulator
+
+### Blocked / Needs Help
+- None right now
+---
+ 
+## Milestone Self-Assessment (Week 1: Core Features)
+ 
+**1. Week 1 (Core Features) goals, from my Pre-Production Plan**
+- PortService with fetch, add, and delete
+- Port search with MapKit, including each port's time zone
+- Add Port flow with arrival and all-aboard times that are correct in the port's own time zone
+- Ports list on the trip, in arrival order
+- Open-Meteo forecast for a port, with a fallback message when the date is too far ahead
+- Loading, empty, and error states with retry on every screen
+**2. Goals completed**
+All of the goals above are built and working. I also carried the Open-Meteo weather service over from Week 4 and finished it, and I added a Port Detail map and an Explore map for nearby places.
+ 
+**3. Goals incomplete, and why**
+The Packing List is still a placeholder, and trips and ports cannot be edited yet, only created and deleted. I put my time into the time zone and forecast work first, because it was the biggest risk in my plan.
+ 
+**4. Most complex feature this week**
+Time zones. A port's arrival and all-aboard times are entered and shown on the port's clock, but stored as a single moment in time. The Add Port screen shows the all-aboard time in both the port's zone and the phone's zone, so it is obvious which is which. The forecast uses the same time zone to pick the correct calendar day.
+ 
+**5. On track for the next milestone (Yes / Somewhat / No)?**
+Yes. The all-aboard notification is the next big piece and it depends on the port time zone work, which is done.
+ 
+**6. Biggest risk or blocker right now**
+Scheduling the all-aboard notifications correctly. They need to use the port's time zone, stay within iOS's limit on pending notifications, and be rescheduled whenever a port is edited or deleted. Port editing does not exist yet, so I need to build it first.
+ 
+**7. What I would do differently**
+I would build the weather service during Week 4 instead of carrying it over, and I would paste and check one file at a time to avoid the mix-ups that cost me debugging time. I would also check that the Supabase project is awake before every test session, since the free tier pauses it.
+ 
+---
+
+
+## Pre Week 1 - Oct 19, 2026
 
 ### Added
 - Supabase project with all four tables (trips, ports, excursions, packing_items), foreign keys with cascade deletes, and user_id defaulting to auth.uid()

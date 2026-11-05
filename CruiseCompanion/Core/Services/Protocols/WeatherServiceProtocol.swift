@@ -8,7 +8,7 @@
 import Foundation
 
 // Weather sits behind a protocol so the provider can be swapped later
-// without touching any view model.
+// The time zone is the port's, so "on date" means the port's local calendar day.
 protocol WeatherServiceProtocol {
-    func forecast(latitude: Double, longitude: Double, on date: Date) async throws -> DailyForecast
+    func forecast(latitude: Double, longitude: Double, on date: Date, timeZone: TimeZone) async throws -> DailyForecast
 }

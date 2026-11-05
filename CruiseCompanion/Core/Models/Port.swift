@@ -8,7 +8,7 @@
 import Foundation
 
 // One port day on a trip.
-struct Port: Codable, Identifiable {
+struct Port: Codable, Identifiable, Hashable {
     let id: UUID
     let userId: UUID
     let tripId: UUID
@@ -35,6 +35,13 @@ struct Port: Codable, Identifiable {
         case allAboardAt = "all_aboard_at"
         case notes
         case createdAt = "created_at"
+    }
+}
+
+extension Port {
+    // The port's own time zone. All-aboard times must be shown and entered in this zone.
+    var portTimeZone: TimeZone {
+        TimeZone(identifier: timeZone) ?? .current
     }
 }
 
