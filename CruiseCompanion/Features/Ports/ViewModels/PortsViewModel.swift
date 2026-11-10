@@ -12,17 +12,27 @@ import Observation
 @Observable
 final class PortsViewModel {
     private(set) var state: LoadingState<[Port]> = .idle
+    private(set) var notificationsDenied = false
     var actionError: String?
 
     let trip: Trip
     private let service: any PortServiceProtocol
+    private let notificationService: any NotificationServiceProtocol
 
-    init(trip: Trip, service: any PortServiceProtocol = PortService()) {
+    init(
+        trip: Trip,
+        service: any PortServiceProtocol = PortService(),
+        notificationService: any NotificationServiceProtocol = LocalNotificationService()
+    ) {
         self.trip = trip
         self.service = service
+        self.notificationService = notificationService
     }
 
+    var ports: [Port] { state.value ?? [] }
+
     func loadPorts() async {
+        notificationsDenied = await notificationService.isDenied()
         if state.value == nil { state = .loading }
         do {
             state = .loaded(try await service.fetchPorts(tripId: trip.id))
@@ -57,13 +67,44 @@ final class PortsViewModel {
             allAboardAt: allAboardAt,
             notes: trimmedNotes.isEmpty ? nil : trimmedNotes
         )
-        try await service.addPort(newPort)
+        let saved = try await service.addPort(newPort)
+
+        // Ask for permission the first time a port is saved, when the reason is obvious
+        if await notificationService.requestAuthorizationIfNeeded() {
+            await notificationService.schedule(for: saved)
+        }
+        notificationsDenied = await notificationService.isDenied()
+
+        await loadPorts()
+    }
+
+    func updatePort(
+        _ port: Port,
+        name: String,
+        arrivalAt: Date,
+        allAboardAt: Date,
+        notes: String
+    ) async throws {
+        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let update = PortUpdate(
+            name: name.trimmingCharacters(in: .whitespaces),
+            arrivalAt: arrivalAt,
+            allAboardAt: allAboardAt,
+            notes: trimmedNotes.isEmpty ? nil : trimmedNotes
+        )
+        let saved = try await service.updatePort(id: port.id, update: update)
+
+        // schedule(for:) replaces the old alert, or just removes it if the new time is already past
+        if await notificationService.isAuthorized() {
+            await notificationService.schedule(for: saved)
+        }
         await loadPorts()
     }
 
     func deletePort(_ port: Port) async {
         do {
             try await service.deletePort(id: port.id)
+            await notificationService.cancel(portId: port.id)
             state = .loaded((state.value ?? []).filter { $0.id != port.id })
         } catch {
             actionError = UserFacingError.message(for: error)

@@ -29,6 +29,8 @@ class AuthService {
     var isAuthenticated: Bool { currentUser != nil }
     var currentUserEmail: String? { currentUser?.email }
 
+    private let notificationService: any NotificationServiceProtocol = LocalNotificationService()
+
     init() {
         listenForAuthChanges()
         Task { await restoreSession() }
@@ -77,5 +79,7 @@ class AuthService {
 
     func signOut() async throws {
         try await supabase.auth.signOut()
+        // The next person to sign in on this phone must not get this user's alerts
+        await notificationService.cancelEverything()
     }
 }

@@ -35,4 +35,20 @@ class TripService: TripServiceProtocol {
             .eq("id", value: id)
             .execute()
     }
+
+    func updateCoverPhotoPath(tripId: UUID, path: String) async throws {
+        try await supabase
+            .from("trips")
+            .update(CoverPhotoUpdate(path: path))
+            .eq("id", value: tripId)
+            .execute()
+    }
+}
+
+private struct CoverPhotoUpdate: Encodable {
+    let path: String
+
+    enum CodingKeys: String, CodingKey {
+        case path = "cover_photo_path"
+    }
 }

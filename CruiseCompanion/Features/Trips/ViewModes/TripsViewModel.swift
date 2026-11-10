@@ -15,9 +15,20 @@ final class TripsViewModel {
     var actionError: String?   // shown in an alert when add or delete fails
 
     private let service: any TripServiceProtocol
+    private let portService: any PortServiceProtocol
+    private let notificationService: any NotificationServiceProtocol
+    private let coverService: any CoverPhotoServiceProtocol
 
-    init(service: any TripServiceProtocol = TripService()) {
+    init(
+        service: any TripServiceProtocol = TripService(),
+        portService: any PortServiceProtocol = PortService(),
+        notificationService: any NotificationServiceProtocol = LocalNotificationService(),
+        coverService: any CoverPhotoServiceProtocol = CoverPhotoService()
+    ) {
         self.service = service
+        self.portService = portService
+        self.notificationService = notificationService
+        self.coverService = coverService
     }
 
     func loadTrips() async {
@@ -31,7 +42,9 @@ final class TripsViewModel {
             return
         } catch {
             state = .error(error)
+            return
         }
+        await syncAlerts()
     }
 
     func addTrip(name: String, shipName: String, startDate: Date, endDate: Date) async throws {
@@ -50,19 +63,26 @@ final class TripsViewModel {
     func deleteTrip(_ trip: Trip) async {
         do {
             try await service.deleteTrip(id: trip.id)
+            // The database deletes the trip's ports, so its alerts and cover file must go too
+            await notificationService.cancelAll(forTrip: trip.id)
+            if let path = trip.coverPhotoPath {
+                await coverService.delete(path: path)
+            }
             state = .loaded((state.value ?? []).filter { $0.id != trip.id })
         } catch {
             actionError = Self.friendlyMessage(for: error)
         }
     }
 
+    // Rebuilds every pending alert from the database. This restores alerts for ports saved
+    // earlier or after signing back in, and drops alerts for ports that no longer exist.
+    private func syncAlerts() async {
+        guard await notificationService.isAuthorized() else { return }
+        guard let ports = try? await portService.fetchAllPorts() else { return }
+        await notificationService.replaceAll(with: ports)
+    }
+
     static func friendlyMessage(for error: Error) -> String {
-        #if DEBUG
-        print("TripsViewModel error: \(error)")
-        #endif
-        if error is URLError {
-            return "Network error. Check your connection and try again."
-        }
-        return "Something went wrong. Please try again."
+        UserFacingError.message(for: error)
     }
 }

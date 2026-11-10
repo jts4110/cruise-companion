@@ -1,5 +1,75 @@
 # Cruise Companion Change Log
 
+## Week 2 - Nov 8, 2026 - Feature Complete
+ 
+### Added
+- All-aboard alerts: `NotificationServiceProtocol` and `LocalNotificationService`. One service owns scheduling and cancelling every alert, so alerts cannot drift out of sync with ports.
+- An alert fires one hour before a port's all-aboard time. It is scheduled as a countdown, so it fires at the same exact moment no matter what time zone the phone is in, and times already in the past are never scheduled.
+- Notification permission is requested the first time a port is saved. If the user says no, Trip Detail shows a "Notifications are off" banner with an Open Settings button. Alert banners also show while the app is open.
+- Alerts stay in sync with the data: they are scheduled when a port is saved, rescheduled when a port is edited, and cancelled when a port is deleted, when a trip is deleted, and when the user signs out
+- Alert sync on load: each time the trips list loads, the app rebuilds all pending alerts from the database. This restores alerts for ports saved earlier or after signing back in, and keeps only the soonest 60 so it stays under iOS's limit of 64 pending alerts.
+- Edit Port screen: name, arrival, all-aboard time (entered on the port's clock), and notes. Port Detail updates right after saving and the forecast reloads when the arrival day changes.
+- Excursions on Port Detail: add with title, optional start time (on the port's clock), cost, and notes, a booked toggle, swipe to delete, and a booked-total footer. Includes loading, empty, and error states.
+- Packing list on each trip: items grouped by category, packed toggles with a progress bar, add item, swipe to delete, and an "Add Starter List" button. Includes loading, empty, and error states.
+- Trip cover photo: choose a photo from the library, it is resized and compressed, uploaded to Supabase Storage (`trip-covers` bucket, with storage policies so users can only write to their own folder), saved on the trip, and shown with Kingfisher caching in Trip Detail
+- `CoverPhotoService`, `ExcursionService`, `PackingService`, and `ImageCompressor`, each with its own view model where the screen needs one
+### Changed
+- `PortServiceProtocol.addPort` returns the saved `Port` (its id identifies its alert), and the protocol gained `fetchAllPorts` and `updatePort`
+- `TripServiceProtocol` gained `updateCoverPhotoPath`
+- Trips and ports view models now own the notification service, and signing out cancels all alerts
+- Port Detail receives the ports view model, so edits show up immediately without leaving the screen
+- The delete-port confirmation mentions that the port's alert is deleted too
+### Fixed
+- Deleting a trip left its ports' alerts scheduled
+- Signing out left the previous user's alerts scheduled
+- Ports saved before alerts existed never got an alert
+- Ports could not be edited, so a wrong time meant deleting and re-adding the port
+- Build errors caused by duplicated and swapped files while adding the Week 2 features (a view model pasted into the wrong file, and a missing import for the photo picker). Fixed by restoring each file and moving photo loading out of the view model.
+### In Progress
+- Cover photo thumbnails in the trips list (nice to have)
+### Known Issues
+- [ ] Cover photos are stored in a public bucket with unguessable file names. A production app would use a private bucket with signed URLs.
+- [ ] Alerts are rebuilt when the trips list loads, so a change made on another device shows up after the next time the app opens
+- [ ] iOS keeps only the 64 soonest pending alerts. The app schedules the soonest 60.
+- [ ] The free-tier Supabase project pauses after about a week of inactivity, which shows as "Network error" on sign in
+- [ ] Place and port search use Apple Maps data. Some queries return streets instead of ports, and hours, photos, and reviews are only available through the Details button, which opens Apple Maps.
+- [x] ~~Deleting a trip left its alerts scheduled~~ (Fixed)
+- [x] ~~Signing out left alerts scheduled~~ (Fixed)
+- [x] ~~Ports saved before alerts existed had no alert~~ (Fixed)
+- [x] ~~Ports could not be edited~~ (Fixed)
+### Blocked / Needs Help
+- None right now
+---
+ 
+## Milestone Self-Assessment (Week 2: Feature Complete)
+ 
+**1. Week 2 (Feature Complete) goals, from my Pre-Production Plan**
+- All-aboard notifications scheduled when a port is saved, and updated or cancelled when the port is edited or deleted
+- Excursions list per port with add, booked toggle, and delete
+- Packing list per trip with packed toggles
+- Trip cover photo uploaded to Supabase Storage and shown with Kingfisher
+- Demo: an all-aboard alert fires on schedule
+**2. Goals completed**
+All of them. The notification service covers save, edit, delete, trip delete, and sign out, and it rebuilds alerts from the database whenever the trips list loads. Excursions, the packing list, and cover photos are built with loading, empty, and error states.
+ 
+**3. Goals incomplete, and why**
+None of the Week 2 deliverables. Trip list thumbnails for the cover photos are a nice-to-have that I did not get to.
+ 
+**4. Most complex feature this week**
+Keeping alerts in sync with the data. An alert has to be created, replaced, or removed whenever a port is added, edited, or deleted, or when its whole trip is deleted or the user signs out. Rebuilding every alert from the database each time the trips list loads makes the app self-correcting, and keeping only the soonest 60 stays under iOS's 64-alert limit. The cover photo upload was a close second, because it involves resizing the image, a storage bucket with its own policies, and removing the old file.
+ 
+**5. On track for the next milestone (Yes / Somewhat / No)?**
+Yes. All planned features exist, so the next milestone can be polish, bug fixing, and testing.
+ 
+**6. How I'm adjusting**
+No scope changes are needed. I will spend the next milestone testing every flow on a trip with several ports, fixing bugs, and improving empty and error states.
+ 
+**7. Biggest risk or blocker right now**
+Bugs I have not found yet, especially around time zones and alert timing. I have only tested alerts in the simulator, and I need to test an alert for a port in a different time zone from my own.
+ 
+**8. If I could go back, what would I do differently?**
+I would build port editing at the same time as port creation, since the alert logic depends on both, and I would add the sync-from-the-database step from the beginning instead of fixing stale alerts afterward.
+
 ## Week 1 - Nov 5, 2026 - Core Features
  
 ### Added
