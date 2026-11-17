@@ -5,50 +5,274 @@
 //  Created by Jonathan Smith on 10/27/26.
 //
 
-import Foundation
-import Observation
+import SwiftUI
+import MapKit
 
-@MainActor
-@Observable
-final class PortDetailViewModel {
-    private(set) var forecast: LoadingState<DailyForecast> = .idle
+struct PortDetailView: View {
+    let initialPort: Port
+    let portsViewModel: PortsViewModel
 
-    private let weatherService: any WeatherServiceProtocol
+    @State private var viewModel = PortDetailViewModel()
+    @State private var excursionsViewModel: ExcursionsViewModel
+    @State private var showEdit = false
+    @State private var showAddExcursion = false
 
-    init(weatherService: any WeatherServiceProtocol = OpenMeteoWeatherService()) {
-        self.weatherService = weatherService
+    init(port: Port, portsViewModel: PortsViewModel) {
+        self.initialPort = port
+        self.portsViewModel = portsViewModel
+        _excursionsViewModel = State(initialValue: ExcursionsViewModel(port: port))
     }
 
-    func loadForecast(for port: Port) async {
-        forecast = .loading
-        do {
-            // The forecast is for the arrival day on the PORT's calendar
-            let result = try await weatherService.forecast(
-                latitude: port.latitude,
-                longitude: port.longitude,
-                on: port.arrivalAt,
-                timeZone: port.portTimeZone
+    // The latest copy of this port, so an edit shows up right away
+    private var port: Port {
+        portsViewModel.ports.first { $0.id == initialPort.id } ?? initialPort
+    }
+
+    private var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: port.latitude, longitude: port.longitude)
+    }
+
+    private var currencyCode: String {
+        Locale.current.currency?.identifier ?? "USD"
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Map(initialPosition: .region(MKCoordinateRegion(
+                    center: coordinate,
+                    span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08)
+                ))) {
+                    Marker(port.name, coordinate: coordinate)
+                }
+                .allowsHitTesting(false)   // a static preview, so it does not fight the list's scrolling
+                .frame(height: 220)
+                .listRowInsets(EdgeInsets())
+                .accessibilityHidden(true)   // the Explore link below is the accessible way in
+
+                NavigationLink {
+                    PortExplorerView(port: port)
+                } label: {
+                    Label("Explore around the port", systemImage: "map")
+                }
+            }
+
+            Section {
+                timeRow("Arrives", port.arrivalAt.portTimeString(in: port.portTimeZone))
+                timeRow("All aboard", port.allAboardAt.portTimeString(in: port.portTimeZone), emphasized: true)
+                timeRow("All aboard on your phone", port.allAboardAt.portTimeString(in: .current))
+            } header: {
+                Text("Schedule (\(port.timeZone))")
+            }
+
+            Section {
+                forecastContent
+            } header: {
+                Text("Forecast")
+            } footer: {
+                Text("For the day you arrive, at the port.")
+            }
+
+            Section {
+                excursionsContent
+                Button {
+                    showAddExcursion = true
+                } label: {
+                    Label("Add Excursion", systemImage: "plus.circle")
+                }
+            } header: {
+                Text("Excursions")
+            } footer: {
+                if excursionsViewModel.bookedTotal > 0 {
+                    Text("Booked total: \(excursionsViewModel.bookedTotal, format: .currency(code: currencyCode))")
+                }
+            }
+
+            if let notes = port.notes, !notes.isEmpty {
+                Section("Notes") {
+                    Text(notes)
+                }
+            }
+        }
+        .animation(.default, value: excursionsViewModel.excursions.map(\.id))
+        .animation(.default, value: excursionsViewModel.bookedTotal)
+        .refreshable {
+            await portsViewModel.loadPorts(force: true)
+            await viewModel.loadForecast(for: port)
+            await excursionsViewModel.load()
+        }
+        .navigationTitle(port.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit") { showEdit = true }
+            }
+        }
+        // Reloads on first appearance and again whenever the arrival time is edited
+        .task(id: port.arrivalAt) { await viewModel.loadForecast(for: port) }
+        .task { await excursionsViewModel.load() }
+        .sheet(isPresented: $showEdit) {
+            EditPortView(port: port, portsViewModel: portsViewModel)
+        }
+        .sheet(isPresented: $showAddExcursion) {
+            AddExcursionView(viewModel: excursionsViewModel, port: port)
+        }
+        .alert(
+            "Something went wrong",
+            isPresented: Binding(
+                get: { excursionsViewModel.actionError != nil },
+                set: { if !$0 { excursionsViewModel.actionError = nil } }
             )
-            forecast = .loaded(result)
-        } catch is CancellationError {
-            return
-        } catch let urlError as URLError where urlError.code == .cancelled {
-            return
-        } catch {
-            forecast = .error(error)
+        ) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(excursionsViewModel.actionError ?? "")
         }
     }
 
-    // "Too far ahead" and "date has passed" are expected, not failures, so no retry button
-    static func isExpectedGap(_ error: Error) -> Bool {
-        guard let weatherError = error as? WeatherError else { return false }
-        return weatherError != .invalidResponse
+    private func reloadForecast() {
+        Task { await viewModel.loadForecast(for: port) }
     }
 
-    static func message(for error: Error) -> String {
-        if let weatherError = error as? WeatherError {
-            return weatherError.localizedDescription
+    private func reloadExcursions() {
+        Task { await excursionsViewModel.load() }
+    }
+
+    private func timeRow(_ title: String, _ value: String, emphasized: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(emphasized ? .headline : .body)
         }
-        return UserFacingError.message(for: error)
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var forecastContent: some View {
+        switch viewModel.forecast {
+        case .idle, .loading:
+            LoadingRow(text: "Loading forecast…")
+
+        case .loaded(let forecast):
+            ForecastSummaryView(forecast: forecast)
+
+        case .error(let error):
+            forecastErrorRow(error)
+        }
+    }
+    
+    // "Too far ahead" and "date has passed" are not failures, so they get no retry button
+    @ViewBuilder
+    private func forecastErrorRow(_ error: Error) -> some View {
+        if PortDetailViewModel.isExpectedGap(error) {
+            ErrorRow(message: PortDetailViewModel.message(for: error), systemImage: "clock")
+        } else {
+            ErrorRow(message: PortDetailViewModel.message(for: error)) {
+                reloadForecast()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var excursionsContent: some View {
+        switch excursionsViewModel.state {
+        case .idle, .loading:
+            LoadingRow(text: "Loading excursions…")
+
+        case .error(let error):
+            ErrorRow(message: UserFacingError.message(for: error)) {
+                reloadExcursions()
+            }
+
+        case .loaded(let excursions):
+            if excursions.isEmpty {
+                EmptyRow(
+                    systemImage: "figure.hiking",
+                    title: "No excursions planned yet",
+                    message: "Add tours and activities for this port."
+                )
+            } else {
+                ForEach(excursions) { excursion in
+                    excursionRow(excursion)
+                }
+            }
+        }
+    }
+
+    private func excursionRow(_ excursion: Excursion) -> some View {
+        HStack(alignment: .top, spacing: Theme.Spacing.medium) {
+            Button {
+                Task { await excursionsViewModel.toggleBooked(excursion) }
+            } label: {
+                Image(systemName: excursion.isBooked ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(excursion.isBooked ? Color.green : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(excursion.isBooked ? "Booked" : "Not booked")
+            .accessibilityHint("Double tap to change")
+            .sensoryFeedback(.selection, trigger: excursion.isBooked)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(excursion.title)
+                    .font(.headline)
+                if let startsAt = excursion.startsAt {
+                    Text(startsAt.portTimeString(in: port.portTimeZone))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let cost = excursion.cost {
+                    Text(cost, format: .currency(code: currencyCode))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let notes = excursion.notes, !notes.isEmpty {
+                    Text(notes)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer()
+
+            // Text next to the icon, so status never depends on color alone
+            Text(excursion.isBooked ? "Booked" : "Not booked")
+                .font(.caption)
+                .foregroundStyle(excursion.isBooked ? Color.green : Color.secondary)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 2)
+        .swipeActions {
+            Button(role: .destructive) {
+                Task { await excursionsViewModel.delete(excursion) }
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+        }
+    }
+}
+
+// The loaded forecast, in its own view so the compiler has less to work out at once
+private struct ForecastSummaryView: View {
+    let forecast: DailyForecast
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.medium) {
+            Image(systemName: forecast.conditionSymbol)
+                .font(.largeTitle)
+                .symbolRenderingMode(.multicolor)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(forecast.conditionText)
+                    .font(.headline)
+                Text(forecast.temperatureSummary)
+                Text(forecast.rainSummary)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(forecast.accessibilityDescription)
     }
 }

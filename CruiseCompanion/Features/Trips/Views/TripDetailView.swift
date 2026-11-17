@@ -14,6 +14,9 @@ struct TripDetailView: View {
     @State private var coverViewModel: TripCoverViewModel
     @State private var showAddPort = false
     @State private var portToDelete: Port?
+    @State private var failedCoverPath: String?
+    @Environment(\.displayScale) private var displayScale
+    @ScaledMetric(relativeTo: .largeTitle) private var placeholderIconSize: CGFloat = 44
 
     init(trip: Trip) {
         self.trip = trip
@@ -39,6 +42,7 @@ struct TripDetailView: View {
                 }
                 LabeledContent("Departs", value: trip.startDate.formatted(date: .abbreviated, time: .omitted))
                 LabeledContent("Returns", value: trip.endDate.formatted(date: .abbreviated, time: .omitted))
+                LabeledContent("Status", value: trip.countdownText())
             }
 
             if portsViewModel.notificationsDenied {
@@ -62,12 +66,21 @@ struct TripDetailView: View {
                 }
             }
         }
+        .animation(.default, value: portsViewModel.ports.map(\.id))
+        .animation(.default, value: portsViewModel.notificationsDenied)
+        .refreshable { await portsViewModel.loadPorts(force: true) }
         .navigationTitle(trip.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                shareButton
+            }
+        }
         .navigationDestination(for: Port.self) { port in
             PortDetailView(port: port, portsViewModel: portsViewModel)
         }
         .task { await portsViewModel.loadPorts() }
+        .sensoryFeedback(.success, trigger: coverViewModel.coverPath)
         .sheet(isPresented: $showAddPort) {
             AddPortView(trip: trip, portsViewModel: portsViewModel)
         }
@@ -99,6 +112,16 @@ struct TripDetailView: View {
         }
     }
 
+    @ViewBuilder
+    private var shareButton: some View {
+        if !portsViewModel.ports.isEmpty {
+            ShareLink(item: ItineraryFormatter.text(for: trip, ports: portsViewModel.ports)) {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .accessibilityLabel("Share itinerary")
+        }
+    }
+
     // Starts the upload as soon as a photo is chosen. The picker always starts empty.
     private var coverSelection: Binding<PhotosPickerItem?> {
         Binding(
@@ -113,26 +136,16 @@ struct TripDetailView: View {
         )
     }
 
+    private var coverFailed: Bool {
+        coverViewModel.coverURL != nil && failedCoverPath == coverViewModel.coverPath
+    }
+
     private var coverHeader: some View {
         ZStack(alignment: .bottomTrailing) {
-            Group {
-                if let url = coverViewModel.coverURL {
-                    KFImage(url)
-                        .placeholder { ProgressView() }
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    ZStack {
-                        Color(.secondarySystemBackground)
-                        Image(systemName: "ferry")
-                            .font(.system(size: 44))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .frame(height: 180)
-            .frame(maxWidth: .infinity)
-            .clipped()
+            coverImage
+                .frame(height: 180)
+                .frame(maxWidth: .infinity)
+                .clipped()
 
             PhotosPicker(selection: coverSelection, matching: .images) {
                 if coverViewModel.isUploading {
@@ -152,27 +165,53 @@ struct TripDetailView: View {
     }
 
     @ViewBuilder
+    private var coverImage: some View {
+        if let url = coverViewModel.coverURL, !coverFailed {
+            KFImage(url)
+                .placeholder { ProgressView() }
+                .setProcessor(DownsamplingImageProcessor(size: CGSize(width: 800, height: 360)))
+                .scaleFactor(displayScale)
+                .onFailure { _ in failedCoverPath = coverViewModel.coverPath }
+                .resizable()
+                .scaledToFill()
+                .accessibilityLabel("Cover photo for \(trip.name)")
+        } else {
+            ZStack {
+                Color(.secondarySystemBackground)
+                VStack(spacing: 4) {
+                    Image(systemName: coverFailed ? "photo.badge.exclamationmark" : "ferry")
+                        .font(.system(size: placeholderIconSize))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    if coverFailed {
+                        Text("Couldn't load the photo")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private var portsSection: some View {
         Section("Ports") {
             switch portsViewModel.state {
             case .idle, .loading:
-                HStack {
-                    ProgressView()
-                    Text("Loading ports…").foregroundStyle(.secondary)
-                }
+                LoadingRow(text: "Loading ports…")
 
             case .error(let error):
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(UserFacingError.message(for: error))
-                        .foregroundStyle(.secondary)
-                    Button("Try Again") {
-                        Task { await portsViewModel.loadPorts() }
-                    }
+                ErrorRow(message: UserFacingError.message(for: error)) {
+                    Task { await portsViewModel.loadPorts() }
                 }
 
             case .loaded(let ports):
                 if ports.isEmpty {
-                    Text("No ports yet").foregroundStyle(.secondary)
+                    EmptyRow(
+                        systemImage: "mappin.and.ellipse",
+                        title: "No ports yet",
+                        message: "Add the ports your ship will visit."
+                    )
                 } else {
                     ForEach(ports) { port in
                         NavigationLink(value: port) {
@@ -217,5 +256,6 @@ struct PortRow: View {
                 .font(.caption.weight(.semibold))
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

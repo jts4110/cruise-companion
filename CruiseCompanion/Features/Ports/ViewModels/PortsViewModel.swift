@@ -11,6 +11,9 @@ import Observation
 @MainActor
 @Observable
 final class PortsViewModel {
+    // Coming back to a screen within this many seconds reuses what is already loaded
+    static let reloadInterval: TimeInterval = 30
+
     private(set) var state: LoadingState<[Port]> = .idle
     private(set) var notificationsDenied = false
     var actionError: String?
@@ -18,6 +21,7 @@ final class PortsViewModel {
     let trip: Trip
     private let service: any PortServiceProtocol
     private let notificationService: any NotificationServiceProtocol
+    @ObservationIgnored private var lastLoadedAt: Date?
 
     init(
         trip: Trip,
@@ -31,11 +35,19 @@ final class PortsViewModel {
 
     var ports: [Port] { state.value ?? [] }
 
-    func loadPorts() async {
+    // force: true always goes to the network. Pull to refresh and every edit use it.
+    func loadPorts(force: Bool = false) async {
         notificationsDenied = await notificationService.isDenied()
+
+        if !force, state.value != nil, let last = lastLoadedAt,
+           Date().timeIntervalSince(last) < Self.reloadInterval {
+            return   // still fresh, so skip the network call
+        }
+
         if state.value == nil { state = .loading }
         do {
             state = .loaded(try await service.fetchPorts(tripId: trip.id))
+            lastLoadedAt = Date()
         } catch is CancellationError {
             return
         } catch let urlError as URLError where urlError.code == .cancelled {
@@ -75,7 +87,7 @@ final class PortsViewModel {
         }
         notificationsDenied = await notificationService.isDenied()
 
-        await loadPorts()
+        await loadPorts(force: true)
     }
 
     func updatePort(
@@ -98,7 +110,7 @@ final class PortsViewModel {
         if await notificationService.isAuthorized() {
             await notificationService.schedule(for: saved)
         }
-        await loadPorts()
+        await loadPorts(force: true)
     }
 
     func deletePort(_ port: Port) async {

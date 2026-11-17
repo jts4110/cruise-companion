@@ -1,5 +1,80 @@
 # Cruise Companion Change Log
 
+## Week 3 - Nov 15, 2026 - Polish
+ 
+### Final Features
+- Share itinerary: a share button on each trip sends a plain-text itinerary with every port and its arrival and all-aboard time in that port's own time zone
+- Trip countdown on the trips list ("Departs in 12 days", "Sailing now", "Completed")
+- Cover photo thumbnails in the trips list, following my instructor's feedback on the Week 2 milestone: each trip row shows its cover photo, with a ship icon placeholder when there is no photo or the image fails to load
+- Debug-only sample data tool (Developer items in the account menu) that adds a full demo trip with seven ports, excursions, and a packing list, plus a stress-test trip with 40 ports and 60 packing items, and removes them again
+- Nearby places explorer, forecasts, excursions, packing list, and cover photos are all complete, with no placeholder screens or "coming soon" sections left
+### Performance
+- Removed redundant network calls: a trip's ports reload when a screen reappears only if the data is more than 30 seconds old, and the alert sync that fetches every port runs at most once a minute. Pull to refresh and every edit still refresh immediately.
+- Cover photos: compressed to at most 1600 pixels before upload, downsampled to the display size when shown (a small bitmap for the list thumbnails, a larger one for the trip header), cached in memory and on disk by Kingfisher with the original cached once and shared, with a placeholder while loading and an error state if the image fails
+- Lists are SwiftUI `List`, which creates rows lazily, and were tested with the stress-test trip
+- Alerts are capped at 60 scheduled at a time, under the iOS limit of 64
+- Launch, scrolling, image loading, and redundant-call checks passed on every device I tested and are recorded in `TESTING.md`. Memory and leaks were not measured with Instruments.
+### Polish
+- App icon and launch screen with the ship logo
+- Design system: shared spacing, corner radius, button style, and loading, empty, and error rows, with an ocean-blue accent color for light and dark mode
+- Pull to refresh on every list, animations when lists and the packing progress change, and haptic feedback on packed and booked toggles and when a cover photo saves
+- Accessibility pass: labels on icon-only buttons, decorative icons hidden, rows grouped into single VoiceOver elements, the forecast read as one sentence, packed and booked state announced, headers marked, and fonts that scale with Dynamic Type
+- Microcopy: friendly empty states for trips, ports, excursions, and packing, and error messages that always offer a retry when retrying makes sense
+### Fixed
+- Screens re-fetched the same data every time the user navigated back
+- A cover photo that failed to load left an empty gap
+- Decorative icons were read aloud by VoiceOver, icon-only buttons had no names, and toggles did not announce their state
+- The sign-in logo and cover placeholder ignored the user's text size
+- Build errors from duplicated and swapped files while adding features (restored each file and added a duplicate-type check)
+### Testing
+- Automated: 52 XCTest unit tests that use mock services for the trips, ports, excursions, and packing view models, plus tests for the weather service with a stubbed network session, trip countdown, itinerary formatting, time zone handling, and error messages
+- Manual: the device-size, offline, empty data, lots of data, notification, time zone, VoiceOver, and photo scenarios are documented with results in `TESTING.md`
+- Devices: iPhone 17 Pro Max, iPhone 17 Pro, iPhone 17, iPhone 16 Pro Max, and iPhone 16 Pro simulators. All checks passed and no new bugs were found.
+### Remaining Known Issues
+- [ ] Minor: trip dates are stored at local midnight, so viewing a trip from a very different time zone can show the neighboring day
+- [ ] Minor: alerts are rebuilt when the trips list loads, so a change made on another device shows up after the next time the app opens
+- [ ] Minor: the free-tier Supabase project pauses after about a week of inactivity, which shows as "Network error" on sign in
+- [ ] Minor: port and place search use Apple Maps data, so some queries return streets instead of ports, and hours, photos, and reviews are only available through the Details button
+- [ ] Minor: cover photos are in a public bucket with unguessable file names (a production app would use signed URLs)
+- [ ] Minor: layout was not verified on the smallest 4.7-inch screen (iPhone SE) or on a physical iPhone, only on the simulators listed above
+### Won't Fix (Time Constraints)
+- iPad support (out of scope)
+- Offline cache with SwiftData
+- Live ship tracking from an AIS data API
+- WeatherKit as an alternate weather provider
+---
+ 
+## Milestone Self-Assessment (Week 3: Polish)
+ 
+**1. Week 3 (Polish) goals, from my Pre-Production Plan**
+- Consistent colors, typography, and spacing across all screens
+- Weather icons mapped to forecast codes
+- Pull to refresh and polished empty states on every list
+- Animations on state changes
+- Unit tests for view models and services using mock services
+- Nearby places search at ports, if time allows
+- README with setup steps and screenshots, plus final bug and edge-case testing
+**2. Goals completed**
+All of them. The design system, pull to refresh, empty states, animations, and accessibility pass are in every screen. Weather icons and nearby places were built in Week 1. There are 52 unit tests, the README is written, and the testing is documented in `TESTING.md`. I also added an app icon, a launch screen, and a share-itinerary button.
+ 
+**3. Performance improvements I made**
+I stopped screens from re-fetching data every time the user navigated back, throttled the alert sync that fetches every port, and made cover photos cheaper by compressing them before upload, downsampling them when shown, caching them, and showing a placeholder and an error state. Lists use lazy rows. Alerts stay under the iOS limit. The measured results are in `TESTING.md`.
+ 
+**4. Testing I completed**
+52 automated unit tests (all passing), plus manual testing on five simulator devices and the scenarios listed in `TESTING.md`: offline, empty data, lots of data (40 ports and 60 packing items), denied notifications, different time zones, VoiceOver, and the largest text size.
+ 
+**5. State of my known issues list**
+Five minor issues remain, all documented above. None crashes the app or blocks the main flow. Everything I found that was critical is fixed.
+ 
+**6. Is my app demo-ready? (Yes / Almost / No)**
+Yes. A full trip with several ports, forecasts, excursions, a packing list, a cover photo, and an alert can be shown without hitting a bug.
+ 
+**7. What I would add with one more week**
+Live ship tracking from an AIS data API behind a protocol like the weather service (my instructor suggested this), a Live Activity or widget for the all-aboard countdown, an offline cache with SwiftData, and an iPad layout.
+ 
+**8. What I am most proud of**
+Getting all-aboard times right across time zones. Times are entered and shown on the port's own clock, stored as a single moment, and the alert fires at the right instant no matter where the phone is. I am also proud of the architecture: every service sits behind a protocol, which is what made the 52 unit tests with mock services possible.
+
 ## Week 2 - Nov 8, 2026 - Feature Complete
  
 ### Added

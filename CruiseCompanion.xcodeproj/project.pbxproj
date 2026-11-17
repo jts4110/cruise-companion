@@ -16,8 +16,19 @@
 		E1493D87307E796A005A2135 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = E1493D86307E796A005A2135 /* Kingfisher */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		E170125E30ACC86700F3DC0B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E1493D0B307E6751005A2135 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E1493D12307E6751005A2135;
+			remoteInfo = CruiseCompanion;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		E1493D13307E6751005A2135 /* CruiseCompanion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CruiseCompanion.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E170125A30ACC86700F3DC0B /* CruiseCompanionTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CruiseCompanionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -39,6 +50,11 @@
 			path = CruiseCompanion;
 			sourceTree = "<group>";
 		};
+		E170125B30ACC86700F3DC0B /* CruiseCompanionTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CruiseCompanionTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,6 +72,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E170125730ACC86700F3DC0B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -63,6 +86,7 @@
 			isa = PBXGroup;
 			children = (
 				E1493D15307E6751005A2135 /* CruiseCompanion */,
+				E170125B30ACC86700F3DC0B /* CruiseCompanionTests */,
 				E1493D14307E6751005A2135 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -71,6 +95,7 @@
 			isa = PBXGroup;
 			children = (
 				E1493D13307E6751005A2135 /* CruiseCompanion.app */,
+				E170125A30ACC86700F3DC0B /* CruiseCompanionTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -107,6 +132,29 @@
 			productReference = E1493D13307E6751005A2135 /* CruiseCompanion.app */;
 			productType = "com.apple.product-type.application";
 		};
+		E170125930ACC86700F3DC0B /* CruiseCompanionTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E170126030ACC86700F3DC0B /* Build configuration list for PBXNativeTarget "CruiseCompanionTests" */;
+			buildPhases = (
+				E170125630ACC86700F3DC0B /* Sources */,
+				E170125730ACC86700F3DC0B /* Frameworks */,
+				E170125830ACC86700F3DC0B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E170125F30ACC86700F3DC0B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E170125B30ACC86700F3DC0B /* CruiseCompanionTests */,
+			);
+			name = CruiseCompanionTests;
+			packageProductDependencies = (
+			);
+			productName = CruiseCompanionTests;
+			productReference = E170125A30ACC86700F3DC0B /* CruiseCompanionTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -119,6 +167,10 @@
 				TargetAttributes = {
 					E1493D12307E6751005A2135 = {
 						CreatedOnToolsVersion = 26.5;
+					};
+					E170125930ACC86700F3DC0B = {
+						CreatedOnToolsVersion = 26.5;
+						TestTargetID = E1493D12307E6751005A2135;
 					};
 				};
 			};
@@ -141,12 +193,20 @@
 			projectRoot = "";
 			targets = (
 				E1493D12307E6751005A2135 /* CruiseCompanion */,
+				E170125930ACC86700F3DC0B /* CruiseCompanionTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		E1493D11307E6751005A2135 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E170125830ACC86700F3DC0B /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -163,7 +223,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E170125630ACC86700F3DC0B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E170125F30ACC86700F3DC0B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E1493D12307E6751005A2135 /* CruiseCompanion */;
+			targetProxy = E170125E30ACC86700F3DC0B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		E1493D1E307E6752005A2135 /* Debug */ = {
@@ -361,6 +436,48 @@
 			};
 			name = Release;
 		};
+		E170126130ACC86700F3DC0B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = U97K2G9BTB;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gleamwave.CruiseCompanionTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CruiseCompanion.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/CruiseCompanion";
+			};
+			name = Debug;
+		};
+		E170126230ACC86700F3DC0B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = U97K2G9BTB;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gleamwave.CruiseCompanionTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CruiseCompanion.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/CruiseCompanion";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -378,6 +495,15 @@
 			buildConfigurations = (
 				E1493D21307E6752005A2135 /* Debug */,
 				E1493D22307E6752005A2135 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E170126030ACC86700F3DC0B /* Build configuration list for PBXNativeTarget "CruiseCompanionTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E170126130ACC86700F3DC0B /* Debug */,
+				E170126230ACC86700F3DC0B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

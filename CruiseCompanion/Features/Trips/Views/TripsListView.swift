@@ -12,10 +12,18 @@ struct TripsListView: View {
     @State private var viewModel = TripsViewModel()
     @State private var showAddTrip = false
     @State private var tripToDelete: Trip?
+    @State private var isSeeding = false
 
     var body: some View {
         NavigationStack {
             content
+                .overlay {
+                    if isSeeding {
+                        ProgressView("Adding sample data…")
+                            .padding()
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+                    }
+                }
                 .navigationTitle("My Trips")
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -23,6 +31,19 @@ struct TripsListView: View {
                             if let email = authService.currentUserEmail {
                                 Text(email)
                             }
+                            #if DEBUG
+                            Divider()
+                            Button("Add sample trip") {
+                                runSeed { try await SampleDataSeeder.seedDemoTrip() }
+                            }
+                            Button("Add stress-test trip") {
+                                runSeed { try await SampleDataSeeder.seedStressTrip() }
+                            }
+                            Button("Remove sample data") {
+                                runSeed { try await SampleDataSeeder.removeSampleData() }
+                            }
+                            Divider()
+                            #endif
                             Button("Sign Out", role: .destructive) {
                                 Task {
                                     do {
@@ -35,6 +56,7 @@ struct TripsListView: View {
                         } label: {
                             Image(systemName: "person.circle")
                         }
+                        .accessibilityLabel("Account")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -42,6 +64,7 @@ struct TripsListView: View {
                         } label: {
                             Image(systemName: "plus")
                         }
+                        .accessibilityLabel("Add trip")
                     }
                 }
                 .navigationDestination(for: Trip.self) { trip in
@@ -63,7 +86,7 @@ struct TripsListView: View {
                         Task { await viewModel.deleteTrip(trip) }
                     }
                 } message: { _ in
-                    Text("Its ports, excursions, and packing list will be deleted too.")
+                    Text("Its ports, excursions, packing list, and alerts will be deleted too.")
                 }
                 .alert(
                     "Something went wrong",
@@ -79,6 +102,21 @@ struct TripsListView: View {
                 .task { await viewModel.loadTrips() }
         }
     }
+
+    #if DEBUG
+    private func runSeed(_ work: @escaping () async throws -> Void) {
+        Task {
+            isSeeding = true
+            defer { isSeeding = false }
+            do {
+                try await work()
+                await viewModel.loadTrips()
+            } catch {
+                viewModel.actionError = TripsViewModel.friendlyMessage(for: error)
+            }
+        }
+    }
+    #endif
 
     @ViewBuilder
     private var content: some View {
@@ -121,6 +159,7 @@ struct TripsListView: View {
                         }
                     }
                 }
+                .animation(.default, value: trips.map(\.id))
                 .refreshable { await viewModel.loadTrips() }
             }
         }
@@ -142,7 +181,11 @@ struct TripRow: View {
             Text("\(trip.startDate.formatted(date: .abbreviated, time: .omitted)) – \(trip.endDate.formatted(date: .abbreviated, time: .omitted))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Text(trip.countdownText())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-// Turns Open-Meteo's weather codes into text and an SF Symbol
+// Turns Open-Meteo's weather codes and numbers into text and an SF Symbol
 extension DailyForecast {
     var conditionText: String {
         switch conditionCode {
@@ -32,5 +32,22 @@ extension DailyForecast {
         case 95...99: return "cloud.bolt.rain"
         default: return "questionmark.circle"
         }
+    }
+
+    // Whole degrees, so the views never do math inside a string
+    private var roundedHigh: Int { Int(highF.rounded()) }
+    private var roundedLow: Int { Int(lowF.rounded()) }
+
+    var temperatureSummary: String {
+        "High \(roundedHigh)° / Low \(roundedLow)°F"
+    }
+
+    var rainSummary: String {
+        "\(rainChance)% chance of rain"
+    }
+
+    var accessibilityDescription: String {
+        let temperatures = "High \(roundedHigh) degrees, low \(roundedLow) degrees Fahrenheit."
+        return "Forecast: \(conditionText). \(temperatures) \(rainChance) percent chance of rain."
     }
 }

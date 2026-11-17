@@ -11,6 +11,9 @@ import Observation
 @MainActor
 @Observable
 final class TripsViewModel {
+    // The alert sync fetches every port, so it runs at most this often
+    static let alertSyncInterval: TimeInterval = 60
+
     private(set) var state: LoadingState<[Trip]> = .idle
     var actionError: String?   // shown in an alert when add or delete fails
 
@@ -18,6 +21,7 @@ final class TripsViewModel {
     private let portService: any PortServiceProtocol
     private let notificationService: any NotificationServiceProtocol
     private let coverService: any CoverPhotoServiceProtocol
+    @ObservationIgnored private var lastAlertSyncAt: Date?
 
     init(
         service: any TripServiceProtocol = TripService(),
@@ -75,11 +79,15 @@ final class TripsViewModel {
     }
 
     // Rebuilds every pending alert from the database. This restores alerts for ports saved
-    // earlier or after signing back in, and drops alerts for ports that no longer exist.
+    // earlier or after signing back in. It is throttled because it fetches every port.
     private func syncAlerts() async {
+        if let last = lastAlertSyncAt, Date().timeIntervalSince(last) < Self.alertSyncInterval {
+            return
+        }
         guard await notificationService.isAuthorized() else { return }
         guard let ports = try? await portService.fetchAllPorts() else { return }
         await notificationService.replaceAll(with: ports)
+        lastAlertSyncAt = Date()
     }
 
     static func friendlyMessage(for error: Error) -> String {
