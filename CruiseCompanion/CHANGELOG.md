@@ -1,4 +1,71 @@
 # Cruise Companion Change Log
+ 
+## Week 4 - Nov 22, 2026 - Final Submission
+ 
+### Completed
+- Final bug fixes: cleared all 22 build warnings and one runtime warning.
+  - 7 were deprecated iOS 26 MapKit calls (`placemark` and `CLGeocoder`), now replaced with `location`, `address`, `addressRepresentations`, and `MKReverseGeocodingRequest` in port search, nearby places, and the time zone fallback
+  - 13 were "call to main actor-isolated initializer in a nonisolated context" warnings caused by default arguments in the view model initializers, fixed by creating each view model's dependencies inside its initializer
+  - 2 were "main actor-isolated property referenced from a Sendable closure" warnings in the cover photo button, fixed by passing plain values into the photo picker's label
+  - The runtime warning came from the Supabase Auth library about how it emits the saved session at launch. I opted into the library's new behavior (`emitLocalSessionAsInitialSession`) and made the app ignore an expired initial session, so the sign-in screen never flashes for a user whose saved session is being refreshed
+- Code cleanup and formatting: removed the debug print from `UserFacingError`, and checked the project for commented-out code, TODO notes, unused files, and unused code
+- Removed all debug code, including the debug-only sample data tool and its menu items, after recording the demo
+- Added app icon and launch screen (a ship logo on the accent color)
+- Recorded the demo video, built around the two stories from my instructor's feedback: the protocol-based architecture that made 52 unit tests with mock services possible, and the all-aboard alert that fires at the right moment in any time zone
+### Final State
+- All planned features: Implemented (auth, trips with cover photos, ports with time-zone-correct all-aboard alerts, forecasts, excursions, packing list, nearby places, sharing)
+- Known bugs: None critical, 6 minor documented (see Remaining Known Issues under Week 3)
+- Test coverage: 52 unit tests, plus manual testing on five simulators (iPhone 17 Pro Max, 17 Pro, 17, 16 Pro Max, 16 Pro) and the scenarios in `TESTING.md`
+- Code quality: MVVM with a service layer, every service behind a protocol, no credentials in code, and no debug output
+- Build health: 0 build warnings, 0 runtime warnings, 0 errors, and all 52 unit tests pass
+### Project Statistics
+- Total development time: ~[90] hours
+- Lines of code: ~[4097]
+- Number of screens: 11
+- API endpoints used: Supabase (Auth, 4 database tables, 1 Storage bucket), Open-Meteo (1 forecast endpoint), and Apple MapKit (place search, nearby places, and reverse geocoding)
+### Reflection
+See the final self-assessment below.
+ 
+---
+ 
+## Final Self-Assessment
+ 
+### Project Reflection
+ 
+**1. What was the most challenging part of this project?**
+Time zones and keeping alerts correct. An all-aboard time has to be entered and shown on the port's own clock, stored as one moment in time, and fire as an alert at the right instant no matter where the phone is. Then that alert has to stay in sync when a port is edited or deleted, when a whole trip is deleted, and when the user signs out. A close second was configuration: a `//` in an xcconfig file is a comment, so my Supabase URL was silently cut off and the app crashed on launch until I stored only the host.
+ 
+**2. What are you most proud of?**
+Getting the time zone handling and the alerts right, and building the app so that all of it is testable. Every service sits behind a protocol, which is what let me write 52 unit tests with mock services for the logic that matters most, like scheduling, rescheduling, and cancelling alerts.
+ 
+**3. What would you do differently if starting over?**
+I would write the unit tests alongside each feature instead of at the end, and I would build editing at the same time as creating, since the alert logic depends on both. I would also commit smaller steps and check one file at a time.
+ 
+**4. What did you learn that you didn't expect to learn?**
+How much of a feature is edge cases. A date is a different calendar day depending on the time zone, iOS only keeps 64 pending notifications, and Apple deprecated parts of MapKit while I was using them. I also learned that the Swift compiler can fail on an expression that is merely too complicated, and that splitting a view into smaller pieces is the fix.
+ 
+### Technical Growth
+ 
+**5. What iOS concept do you understand much better now?**
+MVVM with a service layer and dependency injection. Views only display state, view models hold the logic and state, and services are the only code that touches Supabase, Open-Meteo, MapKit, or notifications. Combined with `async`/`await` and `@Observable`, it made every new screen follow the same pattern.
+ 
+**6. What's one thing you struggled with that now feels easy?**
+Connecting a screen to a real backend. Auth, Row Level Security, and the loading, empty, and error states felt like a lot at first. By the time I built excursions, the packing list, and cover photos, each one was the same repeatable pattern: a model, a protocol, a service, a view model with `LoadingState`, and a view.
+ 
+**7. What would you add with another month of development?**
+Live ship tracking from an AIS data API behind a protocol like the weather service, a Live Activity or widget for the all-aboard countdown, an offline cache with SwiftData, an iPad layout, JSON parsing from cruise website to auto import intenaries directly into the app and sharing a trip with travel companions.
+ 
+### Honest Assessment
+ 
+**8. On a scale of 1-10, how portfolio-ready is this project?**
+8. It is complete, tested, documented, and accessible, and every screen is intentional. What holds it back from a 10 is that I only tested on simulators and never on a physical iPhone, and it has no iPad layout.
+ 
+**9. Would you be proud showing this to someone? Why or why not?**
+Yes. It solves a real problem for cruise travelers, it handles the hard parts correctly (time zones, alerts, security with Row Level Security), and the code is organized so someone else could read it. I would be upfront that it was built and tested on simulators.
+ 
+**10. What's the one thing you wish you had more time for?**
+Testing on real devices and profiling with Instruments, followed by the ship tracking feature.
+
 
 ## Week 3 - Nov 15, 2026 - Polish
  
@@ -25,7 +92,7 @@
 - A cover photo that failed to load left an empty gap
 - Decorative icons were read aloud by VoiceOver, icon-only buttons had no names, and toggles did not announce their state
 - The sign-in logo and cover placeholder ignored the user's text size
-- Build errors from duplicated and swapped files while adding features (restored each file and added a duplicate-type check)
+
 ### Testing
 - Automated: 52 XCTest unit tests that use mock services for the trips, ports, excursions, and packing view models, plus tests for the weather service with a stubbed network session, trip countdown, itinerary formatting, time zone handling, and error messages
 - Manual: the device-size, offline, empty data, lots of data, notification, time zone, VoiceOver, and photo scenarios are documented with results in `TESTING.md`

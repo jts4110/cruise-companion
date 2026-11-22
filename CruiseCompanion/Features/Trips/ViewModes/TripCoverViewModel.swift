@@ -16,15 +16,16 @@ final class TripCoverViewModel {
     private let tripService: any TripServiceProtocol
     private let coverService: any CoverPhotoServiceProtocol
 
+    // The default services are created here, inside the initializer, which runs on the main actor
     init(
         trip: Trip,
-        tripService: any TripServiceProtocol = TripService(),
-        coverService: any CoverPhotoServiceProtocol = CoverPhotoService()
+        tripService: (any TripServiceProtocol)? = nil,
+        coverService: (any CoverPhotoServiceProtocol)? = nil
     ) {
         self.tripId = trip.id
         self.coverPath = trip.coverPhotoPath
-        self.tripService = tripService
-        self.coverService = coverService
+        self.tripService = tripService ?? TripService()
+        self.coverService = coverService ?? CoverPhotoService()
     }
 
     var coverURL: URL? {

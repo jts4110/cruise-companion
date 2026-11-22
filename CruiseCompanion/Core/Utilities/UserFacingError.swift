@@ -10,9 +10,6 @@ import Foundation
 // One place that turns raw errors into messages a person can read
 enum UserFacingError {
     static func message(for error: Error) -> String {
-        #if DEBUG
-        print("Error: \(error)")
-        #endif
         if error is URLError {
             return "Network error. Check your connection and try again."
         }

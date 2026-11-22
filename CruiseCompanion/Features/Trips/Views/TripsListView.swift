@@ -6,24 +6,17 @@
 //
 
 import SwiftUI
+import Kingfisher
 
 struct TripsListView: View {
     @Environment(AuthService.self) private var authService
     @State private var viewModel = TripsViewModel()
     @State private var showAddTrip = false
     @State private var tripToDelete: Trip?
-    @State private var isSeeding = false
 
     var body: some View {
         NavigationStack {
             content
-                .overlay {
-                    if isSeeding {
-                        ProgressView("Adding sample data…")
-                            .padding()
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
-                    }
-                }
                 .navigationTitle("My Trips")
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -31,19 +24,6 @@ struct TripsListView: View {
                             if let email = authService.currentUserEmail {
                                 Text(email)
                             }
-                            #if DEBUG
-                            Divider()
-                            Button("Add sample trip") {
-                                runSeed { try await SampleDataSeeder.seedDemoTrip() }
-                            }
-                            Button("Add stress-test trip") {
-                                runSeed { try await SampleDataSeeder.seedStressTrip() }
-                            }
-                            Button("Remove sample data") {
-                                runSeed { try await SampleDataSeeder.removeSampleData() }
-                            }
-                            Divider()
-                            #endif
                             Button("Sign Out", role: .destructive) {
                                 Task {
                                     do {
@@ -103,21 +83,6 @@ struct TripsListView: View {
         }
     }
 
-    #if DEBUG
-    private func runSeed(_ work: @escaping () async throws -> Void) {
-        Task {
-            isSeeding = true
-            defer { isSeeding = false }
-            do {
-                try await work()
-                await viewModel.loadTrips()
-            } catch {
-                viewModel.actionError = TripsViewModel.friendlyMessage(for: error)
-            }
-        }
-    }
-    #endif
-
     @ViewBuilder
     private var content: some View {
         switch viewModel.state {
@@ -148,7 +113,7 @@ struct TripsListView: View {
                 List {
                     ForEach(trips) { trip in
                         NavigationLink(value: trip) {
-                            TripRow(trip: trip)
+                            TripRow(trip: trip, coverURL: viewModel.coverURL(for: trip))
                         }
                         .swipeActions {
                             Button(role: .destructive) {
@@ -168,24 +133,60 @@ struct TripsListView: View {
 
 struct TripRow: View {
     let trip: Trip
+    let coverURL: URL?
+
+    @State private var imageFailed = false
+    @Environment(\.displayScale) private var displayScale
+    @ScaledMetric(relativeTo: .headline) private var thumbnailSize: CGFloat = 60
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(trip.name)
-                .font(.headline)
-            if let ship = trip.shipName {
-                Text(ship)
-                    .font(.subheadline)
+        HStack(spacing: Theme.Spacing.medium) {
+            thumbnail
+                .frame(width: thumbnailSize, height: thumbnailSize)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)   // decorative, the row text already says everything
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(trip.name)
+                    .font(.headline)
+                if let ship = trip.shipName {
+                    Text(ship)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Text("\(trip.startDate.formatted(date: .abbreviated, time: .omitted)) – \(trip.endDate.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
+                Text(trip.countdownText())
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
             }
-            Text("\(trip.startDate.formatted(date: .abbreviated, time: .omitted)) – \(trip.endDate.formatted(date: .abbreviated, time: .omitted))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(trip.countdownText())
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var thumbnail: some View {
+        if let coverURL, !imageFailed {
+            KFImage(coverURL)
+                .placeholder { placeholder(failed: false) }
+                .setProcessor(DownsamplingImageProcessor(size: CGSize(width: 240, height: 240)))
+                .scaleFactor(displayScale)
+                .cacheOriginalImage()   // the trip header reuses the same download
+                .onFailure { _ in imageFailed = true }
+                .resizable()
+                .scaledToFill()
+        } else {
+            placeholder(failed: imageFailed)
+        }
+    }
+
+    private func placeholder(failed: Bool) -> some View {
+        ZStack {
+            Color.accentColor.opacity(0.12)
+            Image(systemName: failed ? "photo.badge.exclamationmark" : "ferry")
+                .foregroundStyle(Color.accentColor)
+        }
     }
 }

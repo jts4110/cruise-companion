@@ -23,16 +23,23 @@ final class TripsViewModel {
     private let coverService: any CoverPhotoServiceProtocol
     @ObservationIgnored private var lastAlertSyncAt: Date?
 
+    // The default services are created here, inside the initializer, which runs on the main actor
     init(
-        service: any TripServiceProtocol = TripService(),
-        portService: any PortServiceProtocol = PortService(),
-        notificationService: any NotificationServiceProtocol = LocalNotificationService(),
-        coverService: any CoverPhotoServiceProtocol = CoverPhotoService()
+        service: (any TripServiceProtocol)? = nil,
+        portService: (any PortServiceProtocol)? = nil,
+        notificationService: (any NotificationServiceProtocol)? = nil,
+        coverService: (any CoverPhotoServiceProtocol)? = nil
     ) {
-        self.service = service
-        self.portService = portService
-        self.notificationService = notificationService
-        self.coverService = coverService
+        self.service = service ?? TripService()
+        self.portService = portService ?? PortService()
+        self.notificationService = notificationService ?? LocalNotificationService()
+        self.coverService = coverService ?? CoverPhotoService()
+    }
+
+    // The thumbnail address for a trip, or nil if it has no cover photo
+    func coverURL(for trip: Trip) -> URL? {
+        guard let path = trip.coverPhotoPath else { return nil }
+        return coverService.publicURL(for: path)
     }
 
     func loadTrips() async {

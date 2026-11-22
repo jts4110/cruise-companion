@@ -35,14 +35,15 @@ final class AddPortViewModel {
     private let portsViewModel: PortsViewModel
     private let searchService: any PortSearchServiceProtocol
 
+    // The default search service is created here, inside the initializer, which runs on the main actor
     init(
         trip: Trip,
         portsViewModel: PortsViewModel,
-        searchService: any PortSearchServiceProtocol = MapKitPortSearchService()
+        searchService: (any PortSearchServiceProtocol)? = nil
     ) {
         self.trip = trip
         self.portsViewModel = portsViewModel
-        self.searchService = searchService
+        self.searchService = searchService ?? MapKitPortSearchService()
     }
 
     var needsManualTimeZone: Bool { selected != nil && timeZone == nil }

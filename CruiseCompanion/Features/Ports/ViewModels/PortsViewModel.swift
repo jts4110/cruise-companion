@@ -23,14 +23,15 @@ final class PortsViewModel {
     private let notificationService: any NotificationServiceProtocol
     @ObservationIgnored private var lastLoadedAt: Date?
 
+    // The default services are created here, inside the initializer, which runs on the main actor
     init(
         trip: Trip,
-        service: any PortServiceProtocol = PortService(),
-        notificationService: any NotificationServiceProtocol = LocalNotificationService()
+        service: (any PortServiceProtocol)? = nil,
+        notificationService: (any NotificationServiceProtocol)? = nil
     ) {
         self.trip = trip
-        self.service = service
-        self.notificationService = notificationService
+        self.service = service ?? PortService()
+        self.notificationService = notificationService ?? LocalNotificationService()
     }
 
     var ports: [Port] { state.value ?? [] }

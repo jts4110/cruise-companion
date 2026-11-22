@@ -36,8 +36,8 @@ class AuthService {
         Task { await restoreSession() }
     }
 
-    // Asks Supabase directly for a saved session at launch, so the app never
-    // depends on the listener's first event to stop showing the spinner.
+    // Asks Supabase directly for the saved session at launch. This refreshes an expired
+    // session, and it is the only place that ends the "restoring" spinner.
     private func restoreSession() async {
         do {
             let session = try await supabase.auth.session
@@ -53,14 +53,19 @@ class AuthService {
             for await (event, session) in supabase.auth.authStateChanges {
                 guard let self else { return }
                 switch event {
-                case .initialSession, .signedIn, .tokenRefreshed, .userUpdated:
+                case .initialSession:
+                    // The saved session is emitted as is, even if it has expired. restoreSession()
+                    // refreshes it, so only trust this event when the session is still valid.
+                    if let session, !session.isExpired {
+                        self.currentUser = session.user
+                    }
+                case .signedIn, .tokenRefreshed, .userUpdated:
                     self.currentUser = session?.user
                 case .signedOut:
                     self.currentUser = nil
                 default:
                     break
                 }
-                self.isRestoringSession = false
             }
         }
     }

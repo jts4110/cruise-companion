@@ -147,21 +147,26 @@ struct TripDetailView: View {
                 .frame(maxWidth: .infinity)
                 .clipped()
 
-            PhotosPicker(selection: coverSelection, matching: .images) {
-                if coverViewModel.isUploading {
-                    ProgressView()
-                } else {
-                    Label(
-                        coverViewModel.coverURL == nil ? "Add Cover Photo" : "Change Photo",
-                        systemImage: "photo"
-                    )
-                }
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .disabled(coverViewModel.isUploading)
-            .padding(10)
+            photoPickerButton(
+                isUploading: coverViewModel.isUploading,
+                hasCover: coverViewModel.coverURL != nil
+            )
         }
+    }
+
+    // The values arrive as plain Booleans, so the picker's label closure never reads the view model
+    private func photoPickerButton(isUploading: Bool, hasCover: Bool) -> some View {
+        PhotosPicker(selection: coverSelection, matching: .images) {
+            if isUploading {
+                ProgressView()
+            } else {
+                Label(hasCover ? "Change Photo" : "Add Cover Photo", systemImage: "photo")
+            }
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.small)
+        .disabled(isUploading)
+        .padding(10)
     }
 
     @ViewBuilder
@@ -171,6 +176,7 @@ struct TripDetailView: View {
                 .placeholder { ProgressView() }
                 .setProcessor(DownsamplingImageProcessor(size: CGSize(width: 800, height: 360)))
                 .scaleFactor(displayScale)
+                .cacheOriginalImage()
                 .onFailure { _ in failedCoverPath = coverViewModel.coverPath }
                 .resizable()
                 .scaledToFill()

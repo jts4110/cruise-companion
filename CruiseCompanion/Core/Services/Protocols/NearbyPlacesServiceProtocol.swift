@@ -56,14 +56,8 @@ struct NearbyPlace: Identifiable, Hashable {
         name = mapItem.name ?? "Unnamed place"
         phone = mapItem.phoneNumber
         website = mapItem.url
-        coordinate = mapItem.placemark.coordinate
-
-        let placemark = mapItem.placemark
-        let street = [placemark.subThoroughfare, placemark.thoroughfare]
-            .compactMap { $0 }
-            .joined(separator: " ")
-        let parts = [street.isEmpty ? nil : street, placemark.locality].compactMap { $0 }
-        address = parts.isEmpty ? nil : parts.joined(separator: ", ")
+        coordinate = mapItem.location.coordinate
+        address = mapItem.address?.shortAddress ?? mapItem.address?.fullAddress
     }
 
     var phoneURL: URL? {

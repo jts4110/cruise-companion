@@ -34,11 +34,11 @@ final class MapKitPortSearchService: PortSearchServiceProtocol {
         }
 
         return response.mapItems.prefix(8).map { item in
-            let coordinate = item.placemark.coordinate
+            let coordinate = item.location.coordinate
             return PortSearchResult(
                 name: item.name ?? "Unknown place",
-                locality: item.placemark.locality,
-                country: item.placemark.country,
+                locality: item.addressRepresentations?.cityName,
+                country: item.addressRepresentations?.regionName,
                 latitude: coordinate.latitude,
                 longitude: coordinate.longitude,
                 timeZone: item.timeZone
@@ -46,9 +46,11 @@ final class MapKitPortSearchService: PortSearchServiceProtocol {
         }
     }
 
+    // Fallback when a search result has no time zone: look it up from the coordinates
     func resolveTimeZone(latitude: Double, longitude: Double) async -> TimeZone? {
         let location = CLLocation(latitude: latitude, longitude: longitude)
-        let placemarks = try? await CLGeocoder().reverseGeocodeLocation(location)
-        return placemarks?.first?.timeZone
+        guard let request = MKReverseGeocodingRequest(location: location) else { return nil }
+        let items = try? await request.mapItems
+        return items?.first?.timeZone
     }
 }

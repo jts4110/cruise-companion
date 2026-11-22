@@ -22,9 +22,10 @@ final class NearbyPlacesViewModel {
     let port: Port
     private let service: any NearbyPlacesServiceProtocol
 
-    init(port: Port, service: any NearbyPlacesServiceProtocol = MapKitNearbyPlacesService()) {
+    // The default service is created here, inside the initializer, which runs on the main actor
+    init(port: Port, service: (any NearbyPlacesServiceProtocol)? = nil) {
         self.port = port
-        self.service = service
+        self.service = service ?? MapKitNearbyPlacesService()
     }
 
     var places: [NearbyPlace] { state.value ?? [] }

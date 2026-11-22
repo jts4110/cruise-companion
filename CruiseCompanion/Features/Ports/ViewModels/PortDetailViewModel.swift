@@ -15,8 +15,9 @@ final class PortDetailViewModel {
 
     private let weatherService: any WeatherServiceProtocol
 
-    init(weatherService: any WeatherServiceProtocol = OpenMeteoWeatherService()) {
-        self.weatherService = weatherService
+    // The default service is created here, inside the initializer, which runs on the main actor
+    init(weatherService: (any WeatherServiceProtocol)? = nil) {
+        self.weatherService = weatherService ?? OpenMeteoWeatherService()
     }
 
     func loadForecast(for port: Port) async {

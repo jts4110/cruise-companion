@@ -14,9 +14,10 @@ final class ExcursionsViewModel {
     let port: Port
     private let service: any ExcursionServiceProtocol
 
-    init(port: Port, service: any ExcursionServiceProtocol = ExcursionService()) {
+    // The default service is created here, inside the initializer, which runs on the main actor
+    init(port: Port, service: (any ExcursionServiceProtocol)? = nil) {
         self.port = port
-        self.service = service
+        self.service = service ?? ExcursionService()
     }
 
     var excursions: [Excursion] { state.value ?? [] }
