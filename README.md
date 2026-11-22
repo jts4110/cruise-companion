@@ -172,9 +172,6 @@ If sign in shows "Network error," the free-tier Supabase project may have paused
 
 Press Cmd+U. There are 52 tests covering the view models, the weather service, and the formatting helpers. They use mock services and a stubbed network session, so they run fast and never touch Supabase. The manual test matrix and performance audit are in [TESTING.md](TESTING.md).
 
-### Sample data (Debug builds only)
-
-In a Debug build, the account menu on the trips screen has **Add sample trip**, **Add stress-test trip** (40 ports, 60 packing items), and **Remove sample data**. These are for demos and for testing screens with lots of data.
 
 ## Accessibility
 
