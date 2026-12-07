@@ -15,25 +15,40 @@ final class TripsViewModel {
     static let alertSyncInterval: TimeInterval = 60
 
     private(set) var state: LoadingState<[Trip]> = .idle
-    var actionError: String?   // shown in an alert when add or delete fails
+    private(set) var memberships: [UUID: String] = [:]   // trip id -> "viewer" or "editor"
+    var actionError: String?   // shown in an alert when something fails
 
     private let service: any TripServiceProtocol
     private let portService: any PortServiceProtocol
     private let notificationService: any NotificationServiceProtocol
     private let coverService: any CoverPhotoServiceProtocol
+    private let sharingService: any SharingServiceProtocol
     @ObservationIgnored private var lastAlertSyncAt: Date?
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
 
     // The default services are created here, inside the initializer, which runs on the main actor
     init(
         service: (any TripServiceProtocol)? = nil,
         portService: (any PortServiceProtocol)? = nil,
         notificationService: (any NotificationServiceProtocol)? = nil,
-        coverService: (any CoverPhotoServiceProtocol)? = nil
+        coverService: (any CoverPhotoServiceProtocol)? = nil,
+        sharingService: (any SharingServiceProtocol)? = nil
     ) {
-        self.service = service ?? TripService()
-        self.portService = portService ?? PortService()
+        self.service = service ?? CachingTripService()
+        self.portService = portService ?? CachingPortService()
         self.notificationService = notificationService ?? LocalNotificationService()
         self.coverService = coverService ?? CoverPhotoService()
+        self.sharingService = sharingService ?? SharingService()
+    }
+
+    // Starts the first load without tying it to a view's lifetime, so SwiftUI cancelling a
+    // view's task can never leave the screen stuck on "Loading". Safe to call repeatedly.
+    func startLoading() {
+        guard loadTask == nil else { return }
+        loadTask = Task { [weak self] in
+            await self?.loadTrips()
+            self?.loadTask = nil
+        }
     }
 
     // The thumbnail address for a trip, or nil if it has no cover photo
@@ -42,18 +57,30 @@ final class TripsViewModel {
         return coverService.publicURL(for: path)
     }
 
+    // What the signed-in user may do on a trip
+    func access(for trip: Trip, userId: UUID?) -> TripAccess {
+        if let userId, trip.userId == userId { return .owner }
+        return memberships[trip.id] == "editor" ? .editor : .viewer
+    }
+
     func loadTrips() async {
         // Keep the list on screen during a pull-to-refresh instead of flashing a spinner
         if state.value == nil { state = .loading }
         do {
             state = .loaded(try await service.fetchTrips())
         } catch is CancellationError {
+            if state.isLoading { state = .idle }
             return
         } catch let urlError as URLError where urlError.code == .cancelled {
+            if state.isLoading { state = .idle }
             return
         } catch {
             state = .error(error)
             return
+        }
+
+        if let mine = try? await sharingService.fetchMyMemberships() {
+            memberships = Dictionary(mine.map { ($0.tripId, $0.role) }, uniquingKeysWith: { first, _ in first })
         }
         await syncAlerts()
     }
@@ -71,6 +98,20 @@ final class TripsViewModel {
         await loadTrips()
     }
 
+    func updateTrip(_ trip: Trip, name: String, shipName: String, startDate: Date, endDate: Date) async throws {
+        let calendar = Calendar.current
+        let ship = shipName.trimmingCharacters(in: .whitespaces)
+        let update = TripUpdate(
+            name: name.trimmingCharacters(in: .whitespaces),
+            shipName: ship.isEmpty ? nil : ship,
+            startDate: calendar.startOfDay(for: startDate),
+            endDate: calendar.startOfDay(for: endDate)
+        )
+        try await service.updateTrip(id: trip.id, update: update)
+        lastAlertSyncAt = nil   // the widget shows the trip name, so refresh it
+        await loadTrips()
+    }
+
     func deleteTrip(_ trip: Trip) async {
         do {
             try await service.deleteTrip(id: trip.id)
@@ -80,20 +121,52 @@ final class TripsViewModel {
                 await coverService.delete(path: path)
             }
             state = .loaded((state.value ?? []).filter { $0.id != trip.id })
+            lastAlertSyncAt = nil
         } catch {
             actionError = Self.friendlyMessage(for: error)
         }
     }
 
-    // Rebuilds every pending alert from the database. This restores alerts for ports saved
-    // earlier or after signing back in. It is throttled because it fetches every port.
+    // A companion leaves a shared trip. The trip itself stays for everyone else.
+    func leaveTrip(_ trip: Trip, userId: UUID) async {
+        do {
+            try await sharingService.removeMember(tripId: trip.id, userId: userId)
+            await notificationService.cancelAll(forTrip: trip.id)
+            state = .loaded((state.value ?? []).filter { $0.id != trip.id })
+            lastAlertSyncAt = nil
+        } catch {
+            actionError = Self.friendlyMessage(for: error)
+        }
+    }
+
+    func joinTrip(code: String, displayName: String) async throws {
+        let cleaned = code.trimmingCharacters(in: .whitespaces).uppercased()
+        guard !cleaned.isEmpty else { return }
+        _ = try await sharingService.joinTrip(code: cleaned, displayName: displayName)
+        lastAlertSyncAt = nil   // the shared trip's ports need alerts too
+        await loadTrips()
+    }
+
+    // Called after an itinerary import, so the new trip's alerts and widget are set up
+    func refreshAfterImport() async {
+        lastAlertSyncAt = nil
+        await loadTrips()
+    }
+
+    // Rebuilds every pending alert, the widget, and the Lock Screen countdown from the database.
+    // It is throttled because it fetches every port.
     private func syncAlerts() async {
         if let last = lastAlertSyncAt, Date().timeIntervalSince(last) < Self.alertSyncInterval {
             return
         }
-        guard await notificationService.isAuthorized() else { return }
         guard let ports = try? await portService.fetchAllPorts() else { return }
-        await notificationService.replaceAll(with: ports)
+        let trips = state.value ?? []
+
+        if await notificationService.isAuthorized() {
+            await notificationService.replaceAll(with: ports)
+        }
+        WidgetSnapshotStore.update(ports: ports, trips: trips)
+        await LiveActivityManager.sync(ports: ports, trips: trips)
         lastAlertSyncAt = Date()
     }
 

@@ -12,6 +12,7 @@ import Foundation
 protocol TripServiceProtocol {
     func fetchTrips() async throws -> [Trip]
     func addTrip(_ trip: NewTrip) async throws
+    func updateTrip(id: UUID, update: TripUpdate) async throws
     func deleteTrip(id: UUID) async throws
     func updateCoverPhotoPath(tripId: UUID, path: String) async throws
 }

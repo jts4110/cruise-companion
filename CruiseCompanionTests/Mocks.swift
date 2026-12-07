@@ -118,6 +118,12 @@ final class MockTripService: TripServiceProtocol {
     }
 
     func updateCoverPhotoPath(tripId: UUID, path: String) async throws { }
+    
+    private(set) var updatedTrips: [TripUpdate] = []
+
+    func updateTrip(id: UUID, update: TripUpdate) async throws {
+        updatedTrips.append(update)
+    }
 }
 
 @MainActor
@@ -252,4 +258,15 @@ final class MockNotificationService: NotificationServiceProtocol {
     }
 
     func cancelEverything() async { }
+}
+
+@MainActor
+final class MockSharingService: SharingServiceProtocol {
+    var memberships: [TripMember] = []
+
+    func fetchMyMemberships() async throws -> [TripMember] { memberships }
+    func fetchMembers(tripId: UUID) async throws -> [TripMember] { [] }
+    func createInvite(tripId: UUID, role: String) async throws -> TripInvite { throw URLError(.badURL) }
+    func removeMember(tripId: UUID, userId: UUID) async throws { }
+    func joinTrip(code: String, displayName: String) async throws -> UUID { UUID() }
 }

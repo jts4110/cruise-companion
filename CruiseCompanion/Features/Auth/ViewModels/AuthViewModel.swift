@@ -8,7 +8,7 @@
 import Foundation
 import Observation
 
-// Holds the form's state and turns raw errors into easy to read messages.
+// Holds the form's state and turns raw errors into friendly messages.
 // The view only displays this and calls submit().
 @MainActor
 @Observable
@@ -17,6 +17,7 @@ final class AuthViewModel {
     var password = ""
     var isSignUp = false
     var errorMessage: String?
+    var infoMessage: String?
     private(set) var isLoading = false
 
     private let authService: AuthService
@@ -32,12 +33,14 @@ final class AuthViewModel {
     func toggleMode() {
         isSignUp.toggle()
         errorMessage = nil
+        infoMessage = nil
     }
 
     func submit() async {
         guard isFormValid, !isLoading else { return }
         isLoading = true
         errorMessage = nil
+        infoMessage = nil
         defer { isLoading = false }
 
         do {
@@ -47,6 +50,24 @@ final class AuthViewModel {
             } else {
                 try await authService.signIn(email: cleanEmail, password: password)
             }
+        } catch {
+            errorMessage = Self.friendlyMessage(for: error)
+        }
+    }
+
+    func sendPasswordReset() async {
+        guard isEmailValid else {
+            errorMessage = "Enter your email address above, then tap Forgot password."
+            return
+        }
+        isLoading = true
+        errorMessage = nil
+        infoMessage = nil
+        defer { isLoading = false }
+
+        do {
+            try await authService.sendPasswordReset(email: email.trimmingCharacters(in: .whitespaces))
+            infoMessage = "If an account exists for that email, we sent a link to reset your password."
         } catch {
             errorMessage = Self.friendlyMessage(for: error)
         }

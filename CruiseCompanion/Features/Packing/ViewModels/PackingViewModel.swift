@@ -43,7 +43,7 @@ final class PackingViewModel {
     // The default service is created here, inside the initializer, which runs on the main actor
     init(trip: Trip, service: (any PackingServiceProtocol)? = nil) {
         self.trip = trip
-        self.service = service ?? PackingService()
+        self.service = service ?? CachingPackingService()
     }
 
     var items: [PackingItem] { state.value ?? [] }

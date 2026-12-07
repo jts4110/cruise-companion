@@ -47,12 +47,19 @@ struct EmptyRow: View {
 struct ErrorRow: View {
     let message: String
     var systemImage: String = "wifi.exclamationmark"
+    var details: String? = nil
     var retry: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
             Label(message, systemImage: systemImage)
                 .foregroundStyle(.secondary)
+            if let details {
+                Text(details)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
             if let retry {
                 Button("Try Again", action: retry)
                     .buttonStyle(.borderless)

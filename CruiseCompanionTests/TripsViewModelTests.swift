@@ -25,7 +25,8 @@ final class TripsViewModelTests: XCTestCase {
         let viewModel = TripsViewModel(
             service: tripService,
             portService: portService,
-            notificationService: notifications
+            notificationService: notifications,
+            sharingService: MockSharingService()
         )
         return Fixture(
             viewModel: viewModel,

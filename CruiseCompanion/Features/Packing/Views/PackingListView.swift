@@ -8,10 +8,13 @@
 import SwiftUI
 
 struct PackingListView: View {
+    let access: TripAccess
+
     @State private var viewModel: PackingViewModel
     @State private var showAddItem = false
 
-    init(trip: Trip) {
+    init(trip: Trip, access: TripAccess) {
+        self.access = access
         _viewModel = State(initialValue: PackingViewModel(trip: trip))
     }
 
@@ -20,11 +23,14 @@ struct PackingListView: View {
             .navigationTitle("Packing List")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showAddItem = true
-                    } label: {
-                        Image(systemName: "plus")
+                if access.canEdit {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showAddItem = true
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                        .accessibilityLabel("Add item")
                     }
                 }
             }
@@ -67,12 +73,14 @@ struct PackingListView: View {
                 ContentUnavailableView {
                     Label("Nothing to pack yet", systemImage: "suitcase")
                 } description: {
-                    Text("Start with a ready-made list, or add your own items.")
+                    Text(access.canEdit ? "Start with a ready-made list, or add your own items." : "Nothing has been added to this list yet.")
                 } actions: {
-                    Button("Add Starter List") {
-                        Task { await viewModel.addStarterList() }
+                    if access.canEdit {
+                        Button("Add Starter List") {
+                            Task { await viewModel.addStarterList() }
+                        }
+                        Button("Add an Item") { showAddItem = true }
                     }
-                    Button("Add an Item") { showAddItem = true }
                 }
             } else {
                 list
@@ -83,25 +91,33 @@ struct PackingListView: View {
     private var list: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                     Text("\(viewModel.packedCount) of \(viewModel.items.count) packed")
                         .font(.headline)
                     ProgressView(
                         value: Double(viewModel.packedCount),
                         total: Double(max(viewModel.items.count, 1))
                     )
+                    .animation(.easeInOut, value: viewModel.packedCount)
                 }
                 .padding(.vertical, 4)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Packing progress")
+                .accessibilityValue("\(viewModel.packedCount) of \(viewModel.items.count) items packed")
             }
 
             ForEach(viewModel.groups) { group in
-                Section(group.category) {
+                Section {
                     ForEach(group.items) { item in
                         row(item)
                     }
+                } header: {
+                    Text(group.category)
+                        .accessibilityAddTraits(.isHeader)
                 }
             }
         }
+        .animation(.default, value: viewModel.items.map(\.id))
         .refreshable { await viewModel.load() }
     }
 
@@ -109,22 +125,30 @@ struct PackingListView: View {
         Button {
             Task { await viewModel.togglePacked(item) }
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: Theme.Spacing.medium) {
                 Image(systemName: item.isPacked ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(item.isPacked ? Color.green : Color.secondary)
+                    .accessibilityHidden(true)
                 Text(item.title)
                     .strikethrough(item.isPacked)
                     .foregroundStyle(item.isPacked ? Color.secondary : Color.primary)
                 Spacer()
             }
+            .animation(.default, value: item.isPacked)
         }
         .buttonStyle(.plain)
+        .disabled(!access.canEdit)
+        .accessibilityValue(item.isPacked ? "Packed" : "Not packed")
+        .accessibilityHint(access.canEdit ? "Double tap to change" : "")
+        .sensoryFeedback(.selection, trigger: item.isPacked)
         .swipeActions {
-            Button(role: .destructive) {
-                Task { await viewModel.delete(item) }
-            } label: {
-                Label("Delete", systemImage: "trash")
+            if access.canEdit {
+                Button(role: .destructive) {
+                    Task { await viewModel.delete(item) }
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
             }
         }
     }

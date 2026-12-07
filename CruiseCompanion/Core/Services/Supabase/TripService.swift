@@ -28,6 +28,14 @@ class TripService: TripServiceProtocol {
             .execute()
     }
 
+    func updateTrip(id: UUID, update: TripUpdate) async throws {
+        try await supabase
+            .from("trips")
+            .update(update)
+            .eq("id", value: id)
+            .execute()
+    }
+
     func deleteTrip(id: UUID) async throws {
         try await supabase
             .from("trips")

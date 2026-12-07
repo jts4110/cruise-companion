@@ -11,6 +11,7 @@ struct AuthView: View {
     @State private var viewModel: AuthViewModel
     @State private var showPassword = false
     @FocusState private var focusedField: Field?
+    @ScaledMetric(relativeTo: .largeTitle) private var logoSize: CGFloat = 60
 
     enum Field { case email, password }
 
@@ -20,23 +21,28 @@ struct AuthView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 28) {
+            VStack(spacing: Theme.Spacing.large) {
                 header
                 form
                 toggleModeButton
             }
-            .padding()
+            .padding(Theme.Spacing.medium)
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
     }
 
     private var header: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Theme.Spacing.small) {
             Image(systemName: "ferry.fill")
-                .font(.system(size: 60))
+                .font(.system(size: logoSize))
                 .foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
             Text("Cruise Companion")
                 .font(.largeTitle.bold())
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             Text("Never miss all aboard")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -45,81 +51,107 @@ struct AuthView: View {
     }
 
     private var form: some View {
-        VStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                TextField("Email", text: $viewModel.email)
-                    .textFieldStyle(.roundedBorder)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.emailAddress)
-                    .textContentType(.emailAddress)
-                    .autocorrectionDisabled()
-                    .focused($focusedField, equals: .email)
-                    .submitLabel(.next)
-                    .onSubmit { focusedField = .password }
+        VStack(spacing: Theme.Spacing.medium) {
+            emailField
+            passwordField
 
-                if !viewModel.email.isEmpty && !viewModel.isEmailValid {
-                    Text("Please enter a valid email")
-                        .font(.caption)
-                        .foregroundStyle(.red)
+            if !viewModel.isSignUp {
+                Button("Forgot password?") {
+                    focusedField = nil
+                    Task { await viewModel.sendPasswordReset() }
                 }
+                .font(.footnote)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .disabled(viewModel.isLoading)
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Group {
-                        if showPassword {
-                            TextField("Password", text: $viewModel.password)
-                        } else {
-                            SecureField("Password", text: $viewModel.password)
-                        }
-                    }
-                    .textContentType(viewModel.isSignUp ? .newPassword : .password)
-                    .focused($focusedField, equals: .password)
-                    .submitLabel(.go)
-                    .onSubmit { Task { await submit() } }
-
-                    Button {
-                        showPassword.toggle()
-                    } label: {
-                        Image(systemName: showPassword ? "eye.slash" : "eye")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .textFieldStyle(.roundedBorder)
-
-                if !viewModel.password.isEmpty && !viewModel.isPasswordValid {
-                    Text("Password must be at least 6 characters")
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
+            if let message = viewModel.infoMessage {
+                Label(message, systemImage: "envelope")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             if let message = viewModel.errorMessage {
-                Text(message)
+                Label(message, systemImage: "exclamationmark.triangle.fill")
                     .font(.callout)
                     .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             Button {
                 Task { await submit() }
             } label: {
+                if viewModel.isLoading {
+                    ProgressView().tint(.white)
+                } else {
+                    Text(viewModel.isSignUp ? "Create Account" : "Sign In")
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(!viewModel.isFormValid || viewModel.isLoading)
+
+            if viewModel.isSignUp {
+                Text("By creating an account you agree to the [Terms of Use](\(AppLinks.termsOfUse.absoluteString)) and [Privacy Policy](\(AppLinks.privacyPolicy.absoluteString)).")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .animation(.default, value: viewModel.errorMessage)
+        .animation(.default, value: viewModel.infoMessage)
+    }
+
+    private var emailField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TextField("Email", text: $viewModel.email)
+                .textFieldStyle(.roundedBorder)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.emailAddress)
+                .textContentType(.emailAddress)
+                .autocorrectionDisabled()
+                .focused($focusedField, equals: .email)
+                .submitLabel(.next)
+                .onSubmit { focusedField = .password }
+
+            if !viewModel.email.isEmpty && !viewModel.isEmailValid {
+                Text("Please enter a valid email")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var passwordField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
                 Group {
-                    if viewModel.isLoading {
-                        ProgressView().tint(.white)
+                    if showPassword {
+                        TextField("Password", text: $viewModel.password)
                     } else {
-                        Text(viewModel.isSignUp ? "Create Account" : "Sign In")
-                            .fontWeight(.semibold)
+                        SecureField("Password", text: $viewModel.password)
                     }
                 }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(viewModel.isFormValid ? Color.accentColor : Color.gray.opacity(0.5))
-                .foregroundStyle(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .textContentType(viewModel.isSignUp ? .newPassword : .password)
+                .focused($focusedField, equals: .password)
+                .submitLabel(.go)
+                .onSubmit { Task { await submit() } }
+
+                Button {
+                    showPassword.toggle()
+                } label: {
+                    Image(systemName: showPassword ? "eye.slash" : "eye")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityLabel(showPassword ? "Hide password" : "Show password")
             }
-            .disabled(!viewModel.isFormValid || viewModel.isLoading)
+            .textFieldStyle(.roundedBorder)
+
+            if !viewModel.password.isEmpty && !viewModel.isPasswordValid {
+                Text("Password must be at least 6 characters")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
         }
     }
 

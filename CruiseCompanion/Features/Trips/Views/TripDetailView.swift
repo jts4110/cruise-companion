@@ -10,17 +10,36 @@ import Kingfisher
 
 struct TripDetailView: View {
     let trip: Trip
+    let access: TripAccess
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    let onLeave: () -> Void
+
     @State private var portsViewModel: PortsViewModel
     @State private var coverViewModel: TripCoverViewModel
     @State private var showAddPort = false
+    @State private var showShareTrip = false
     @State private var portToDelete: Port?
     @State private var failedCoverPath: String?
     @Environment(\.displayScale) private var displayScale
     @ScaledMetric(relativeTo: .largeTitle) private var placeholderIconSize: CGFloat = 44
 
-    init(trip: Trip) {
+    init(
+        trip: Trip,
+        access: TripAccess,
+        onEdit: @escaping () -> Void,
+        onDelete: @escaping () -> Void,
+        onLeave: @escaping () -> Void
+    ) {
         self.trip = trip
-        _portsViewModel = State(initialValue: PortsViewModel(trip: trip))
+        self.access = access
+        self.onEdit = onEdit
+        self.onDelete = onDelete
+        self.onLeave = onLeave
+        _portsViewModel = State(initialValue: PortsViewModel(
+            trip: trip,
+            onPortsChanged: { await LiveStatusRefresher.refresh() }
+        ))
         _coverViewModel = State(initialValue: TripCoverViewModel(trip: trip))
     }
 
@@ -43,6 +62,9 @@ struct TripDetailView: View {
                 LabeledContent("Departs", value: trip.startDate.formatted(date: .abbreviated, time: .omitted))
                 LabeledContent("Returns", value: trip.endDate.formatted(date: .abbreviated, time: .omitted))
                 LabeledContent("Status", value: trip.countdownText())
+                if !access.isOwner {
+                    LabeledContent("Your access", value: access == .editor ? "Can edit" : "View only")
+                }
             }
 
             if portsViewModel.notificationsDenied {
@@ -58,9 +80,13 @@ struct TripDetailView: View {
 
             portsSection
 
+            if let ship = trip.shipName, !ship.trimmingCharacters(in: .whitespaces).isEmpty {
+                ShipTrackingSection(shipName: ship)
+            }
+
             Section {
                 NavigationLink {
-                    PackingListView(trip: trip)
+                    PackingListView(trip: trip, access: access)
                 } label: {
                     Label("Packing List", systemImage: "checklist")
                 }
@@ -73,16 +99,22 @@ struct TripDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                tripMenu
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 shareButton
             }
         }
         .navigationDestination(for: Port.self) { port in
-            PortDetailView(port: port, portsViewModel: portsViewModel)
+            PortDetailView(port: port, portsViewModel: portsViewModel, access: access)
         }
-        .task { await portsViewModel.loadPorts() }
+        .onAppear { portsViewModel.startLoading() }
         .sensoryFeedback(.success, trigger: coverViewModel.coverPath)
         .sheet(isPresented: $showAddPort) {
             AddPortView(trip: trip, portsViewModel: portsViewModel)
+        }
+        .sheet(isPresented: $showShareTrip) {
+            ShareTripView(trip: trip)
         }
         .confirmationDialog(
             "Delete this port?",
@@ -110,6 +142,39 @@ struct TripDetailView: View {
         } message: {
             Text(portsViewModel.actionError ?? "")
         }
+    }
+
+    // Edit, share with companions, and delete for the owner. Companions can only leave.
+    private var tripMenu: some View {
+        Menu {
+            if access.isOwner {
+                Button {
+                    onEdit()
+                } label: {
+                    Label("Edit Trip", systemImage: "pencil")
+                }
+                Button {
+                    showShareTrip = true
+                } label: {
+                    Label("Share with Travel Companions", systemImage: "person.badge.plus")
+                }
+                Divider()
+                Button(role: .destructive) {
+                    onDelete()
+                } label: {
+                    Label("Delete Trip", systemImage: "trash")
+                }
+            } else {
+                Button(role: .destructive) {
+                    onLeave()
+                } label: {
+                    Label("Leave Trip", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .accessibilityLabel("Trip options")
     }
 
     @ViewBuilder
@@ -147,10 +212,13 @@ struct TripDetailView: View {
                 .frame(maxWidth: .infinity)
                 .clipped()
 
-            photoPickerButton(
-                isUploading: coverViewModel.isUploading,
-                hasCover: coverViewModel.coverURL != nil
-            )
+            // Only the owner can change the cover photo
+            if access.isOwner {
+                photoPickerButton(
+                    isUploading: coverViewModel.isUploading,
+                    hasCover: coverViewModel.coverURL != nil
+                )
+            }
         }
     }
 
@@ -207,8 +275,11 @@ struct TripDetailView: View {
                 LoadingRow(text: "Loading ports…")
 
             case .error(let error):
-                ErrorRow(message: UserFacingError.message(for: error)) {
-                    Task { await portsViewModel.loadPorts() }
+                ErrorRow(
+                    message: UserFacingError.message(for: error),
+                    details: UserFacingError.details(for: error)
+                ) {
+                    portsViewModel.startLoading()
                 }
 
             case .loaded(let ports):
@@ -216,7 +287,7 @@ struct TripDetailView: View {
                     EmptyRow(
                         systemImage: "mappin.and.ellipse",
                         title: "No ports yet",
-                        message: "Add the ports your ship will visit."
+                        message: access.canEdit ? "Add the ports your ship will visit." : "The trip’s owner hasn’t added any ports yet."
                     )
                 } else {
                     ForEach(ports) { port in
@@ -224,20 +295,24 @@ struct TripDetailView: View {
                             PortRow(port: port)
                         }
                         .swipeActions {
-                            Button(role: .destructive) {
-                                portToDelete = port
-                            } label: {
-                                Label("Delete", systemImage: "trash")
+                            if access.canEdit {
+                                Button(role: .destructive) {
+                                    portToDelete = port
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
                             }
                         }
                     }
                 }
             }
 
-            Button {
-                showAddPort = true
-            } label: {
-                Label("Add Port", systemImage: "plus.circle")
+            if access.canEdit {
+                Button {
+                    showAddPort = true
+                } label: {
+                    Label("Add Port", systemImage: "plus.circle")
+                }
             }
         }
     }

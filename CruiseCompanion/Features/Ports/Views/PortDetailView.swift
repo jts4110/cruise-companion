@@ -11,15 +11,18 @@ import MapKit
 struct PortDetailView: View {
     let initialPort: Port
     let portsViewModel: PortsViewModel
+    let access: TripAccess
 
     @State private var viewModel = PortDetailViewModel()
     @State private var excursionsViewModel: ExcursionsViewModel
     @State private var showEdit = false
     @State private var showAddExcursion = false
+    @State private var isTrackingOnLockScreen = false
 
-    init(port: Port, portsViewModel: PortsViewModel) {
+    init(port: Port, portsViewModel: PortsViewModel, access: TripAccess) {
         self.initialPort = port
         self.portsViewModel = portsViewModel
+        self.access = access
         _excursionsViewModel = State(initialValue: ExcursionsViewModel(port: port))
     }
 
@@ -61,6 +64,19 @@ struct PortDetailView: View {
                 timeRow("Arrives", port.arrivalAt.portTimeString(in: port.portTimeZone))
                 timeRow("All aboard", port.allAboardAt.portTimeString(in: port.portTimeZone), emphasized: true)
                 timeRow("All aboard on your phone", port.allAboardAt.portTimeString(in: .current))
+
+                if port.allAboardAt > Date() {
+                    Button {
+                        LiveActivityManager.start(for: port, tripName: portsViewModel.trip.name)
+                        isTrackingOnLockScreen = LiveActivityManager.isTracking(portId: port.id)
+                    } label: {
+                        Label(
+                            isTrackingOnLockScreen ? "Counting down on your Lock Screen" : "Count down on my Lock Screen",
+                            systemImage: "lock.iphone"
+                        )
+                    }
+                    .disabled(isTrackingOnLockScreen)
+                }
             } header: {
                 Text("Schedule (\(port.timeZone))")
             }
@@ -75,10 +91,12 @@ struct PortDetailView: View {
 
             Section {
                 excursionsContent
-                Button {
-                    showAddExcursion = true
-                } label: {
-                    Label("Add Excursion", systemImage: "plus.circle")
+                if access.canEdit {
+                    Button {
+                        showAddExcursion = true
+                    } label: {
+                        Label("Add Excursion", systemImage: "plus.circle")
+                    }
                 }
             } header: {
                 Text("Excursions")
@@ -104,13 +122,18 @@ struct PortDetailView: View {
         .navigationTitle(port.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Edit") { showEdit = true }
+            if access.canEdit {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Edit") { showEdit = true }
+                }
             }
         }
         // Reloads on first appearance and again whenever the arrival time is edited
         .task(id: port.arrivalAt) { await viewModel.loadForecast(for: port) }
-        .task { await excursionsViewModel.load() }
+        .task {
+            await excursionsViewModel.load()
+            isTrackingOnLockScreen = LiveActivityManager.isTracking(portId: port.id)
+        }
         .sheet(isPresented: $showEdit) {
             EditPortView(port: port, portsViewModel: portsViewModel)
         }
@@ -128,10 +151,6 @@ struct PortDetailView: View {
         } message: {
             Text(excursionsViewModel.actionError ?? "")
         }
-    }
-
-    private func reloadForecast() {
-        Task { await viewModel.loadForecast(for: port) }
     }
 
     private func reloadExcursions() {
@@ -163,7 +182,7 @@ struct PortDetailView: View {
             forecastErrorRow(error)
         }
     }
-    
+
     // "Too far ahead" and "date has passed" are not failures, so they get no retry button
     @ViewBuilder
     private func forecastErrorRow(_ error: Error) -> some View {
@@ -171,7 +190,7 @@ struct PortDetailView: View {
             ErrorRow(message: PortDetailViewModel.message(for: error), systemImage: "clock")
         } else {
             ErrorRow(message: PortDetailViewModel.message(for: error)) {
-                reloadForecast()
+                Task { await viewModel.loadForecast(for: port) }
             }
         }
     }
@@ -192,7 +211,7 @@ struct PortDetailView: View {
                 EmptyRow(
                     systemImage: "figure.hiking",
                     title: "No excursions planned yet",
-                    message: "Add tours and activities for this port."
+                    message: access.canEdit ? "Add tours and activities for this port." : nil
                 )
             } else {
                 ForEach(excursions) { excursion in
@@ -212,8 +231,9 @@ struct PortDetailView: View {
                     .foregroundStyle(excursion.isBooked ? Color.green : Color.secondary)
             }
             .buttonStyle(.plain)
+            .disabled(!access.canEdit)
             .accessibilityLabel(excursion.isBooked ? "Booked" : "Not booked")
-            .accessibilityHint("Double tap to change")
+            .accessibilityHint(access.canEdit ? "Double tap to change" : "")
             .sensoryFeedback(.selection, trigger: excursion.isBooked)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -246,10 +266,12 @@ struct PortDetailView: View {
         }
         .padding(.vertical, 2)
         .swipeActions {
-            Button(role: .destructive) {
-                Task { await excursionsViewModel.delete(excursion) }
-            } label: {
-                Label("Delete", systemImage: "trash")
+            if access.canEdit {
+                Button(role: .destructive) {
+                    Task { await excursionsViewModel.delete(excursion) }
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
             }
         }
     }

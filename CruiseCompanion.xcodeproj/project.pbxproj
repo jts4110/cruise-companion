@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E11F560D30BF460F005EB298 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E11F560C30BF460F005EB298 /* WidgetKit.framework */; };
+		E11F560F30BF460F005EB298 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E11F560E30BF460F005EB298 /* SwiftUI.framework */; };
+		E11F561E30BF4611005EB298 /* CruiseWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E11F560A30BF460F005EB298 /* CruiseWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E11F566930C2FE58005EB298 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = E11F566830C2FE58005EB298 /* GoogleMobileAds */; };
+		E11F566C30C2FE6C005EB298 /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = E11F566B30C2FE6C005EB298 /* GoogleUserMessagingPlatform */; };
 		E1493D7A307E78F9005A2135 /* Auth in Frameworks */ = {isa = PBXBuildFile; productRef = E1493D79307E78F9005A2135 /* Auth */; };
 		E1493D7C307E78F9005A2135 /* Functions in Frameworks */ = {isa = PBXBuildFile; productRef = E1493D7B307E78F9005A2135 /* Functions */; };
 		E1493D7E307E78F9005A2135 /* PostgREST in Frameworks */ = {isa = PBXBuildFile; productRef = E1493D7D307E78F9005A2135 /* PostgREST */; };
@@ -17,6 +22,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		E11F561C30BF4611005EB298 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E1493D0B307E6751005A2135 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E11F560930BF460F005EB298;
+			remoteInfo = CruiseWidgetsExtension;
+		};
 		E170125E30ACC86700F3DC0B /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E1493D0B307E6751005A2135 /* Project object */;
@@ -26,12 +38,52 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		E11F562330BF4611005EB298 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E11F561E30BF4611005EB298 /* CruiseWidgetsExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		E11F560A30BF460F005EB298 /* CruiseWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CruiseWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E11F560C30BF460F005EB298 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		E11F560E30BF460F005EB298 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		E11F562530BF4743005EB298 /* CruiseWidgetsExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CruiseWidgetsExtension.entitlements; sourceTree = "<group>"; };
 		E1493D13307E6751005A2135 /* CruiseCompanion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CruiseCompanion.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E170125A30ACC86700F3DC0B /* CruiseCompanionTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CruiseCompanionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		E11F562230BF4611005EB298 /* Exceptions for "CruiseWidgets" folder in "CruiseWidgetsExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E11F560930BF460F005EB298 /* CruiseWidgetsExtension */;
+		};
+		E11F563A30BF4E8D005EB298 /* Exceptions for "CruiseWidgets" folder in "CruiseCompanion" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AllAboardLiveActivity.swift,
+				AllAboardWidget.swift,
+			);
+			target = E1493D12307E6751005A2135 /* CruiseCompanion */;
+		};
+		E11F566230BF5621005EB298 /* Exceptions for "CruiseCompanion" folder in "CruiseWidgetsExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Core/Shared/SharedModels.swift,
+			);
+			target = E11F560930BF460F005EB298 /* CruiseWidgetsExtension */;
+		};
 		E1493D73307E739B005A2135 /* Exceptions for "CruiseCompanion" folder in "CruiseCompanion" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -42,10 +94,20 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		E11F561030BF460F005EB298 /* CruiseWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E11F563A30BF4E8D005EB298 /* Exceptions for "CruiseWidgets" folder in "CruiseCompanion" target */,
+				E11F562230BF4611005EB298 /* Exceptions for "CruiseWidgets" folder in "CruiseWidgetsExtension" target */,
+			);
+			path = CruiseWidgets;
+			sourceTree = "<group>";
+		};
 		E1493D15307E6751005A2135 /* CruiseCompanion */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				E1493D73307E739B005A2135 /* Exceptions for "CruiseCompanion" folder in "CruiseCompanion" target */,
+				E11F566230BF5621005EB298 /* Exceptions for "CruiseCompanion" folder in "CruiseWidgetsExtension" target */,
 			);
 			path = CruiseCompanion;
 			sourceTree = "<group>";
@@ -58,6 +120,15 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		E11F560730BF460F005EB298 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E11F560F30BF460F005EB298 /* SwiftUI.framework in Frameworks */,
+				E11F560D30BF460F005EB298 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E1493D10307E6751005A2135 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -66,8 +137,10 @@
 				E1493D7C307E78F9005A2135 /* Functions in Frameworks */,
 				E1493D87307E796A005A2135 /* Kingfisher in Frameworks */,
 				E1493D84307E78F9005A2135 /* Supabase in Frameworks */,
+				E11F566930C2FE58005EB298 /* GoogleMobileAds in Frameworks */,
 				E1493D7A307E78F9005A2135 /* Auth in Frameworks */,
 				E1493D82307E78F9005A2135 /* Storage in Frameworks */,
+				E11F566C30C2FE6C005EB298 /* GoogleUserMessagingPlatform in Frameworks */,
 				E1493D80307E78F9005A2135 /* Realtime in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -82,11 +155,23 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		E11F560B30BF460F005EB298 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				E11F560C30BF460F005EB298 /* WidgetKit.framework */,
+				E11F560E30BF460F005EB298 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		E1493D0A307E6751005A2135 = {
 			isa = PBXGroup;
 			children = (
+				E11F562530BF4743005EB298 /* CruiseWidgetsExtension.entitlements */,
 				E1493D15307E6751005A2135 /* CruiseCompanion */,
 				E170125B30ACC86700F3DC0B /* CruiseCompanionTests */,
+				E11F561030BF460F005EB298 /* CruiseWidgets */,
+				E11F560B30BF460F005EB298 /* Frameworks */,
 				E1493D14307E6751005A2135 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -96,6 +181,7 @@
 			children = (
 				E1493D13307E6751005A2135 /* CruiseCompanion.app */,
 				E170125A30ACC86700F3DC0B /* CruiseCompanionTests.xctest */,
+				E11F560A30BF460F005EB298 /* CruiseWidgetsExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -103,6 +189,28 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		E11F560930BF460F005EB298 /* CruiseWidgetsExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E11F561F30BF4611005EB298 /* Build configuration list for PBXNativeTarget "CruiseWidgetsExtension" */;
+			buildPhases = (
+				E11F560630BF460F005EB298 /* Sources */,
+				E11F560730BF460F005EB298 /* Frameworks */,
+				E11F560830BF460F005EB298 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E11F561030BF460F005EB298 /* CruiseWidgets */,
+			);
+			name = CruiseWidgetsExtension;
+			packageProductDependencies = (
+			);
+			productName = CruiseWidgetsExtension;
+			productReference = E11F560A30BF460F005EB298 /* CruiseWidgetsExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		E1493D12307E6751005A2135 /* CruiseCompanion */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = E1493D20307E6752005A2135 /* Build configuration list for PBXNativeTarget "CruiseCompanion" */;
@@ -110,10 +218,12 @@
 				E1493D0F307E6751005A2135 /* Sources */,
 				E1493D10307E6751005A2135 /* Frameworks */,
 				E1493D11307E6751005A2135 /* Resources */,
+				E11F562330BF4611005EB298 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				E11F561D30BF4611005EB298 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				E1493D15307E6751005A2135 /* CruiseCompanion */,
@@ -127,6 +237,8 @@
 				E1493D81307E78F9005A2135 /* Storage */,
 				E1493D83307E78F9005A2135 /* Supabase */,
 				E1493D86307E796A005A2135 /* Kingfisher */,
+				E11F566830C2FE58005EB298 /* GoogleMobileAds */,
+				E11F566B30C2FE6C005EB298 /* GoogleUserMessagingPlatform */,
 			);
 			productName = CruiseCompanion;
 			productReference = E1493D13307E6751005A2135 /* CruiseCompanion.app */;
@@ -165,6 +277,9 @@
 				LastSwiftUpdateCheck = 2650;
 				LastUpgradeCheck = 2650;
 				TargetAttributes = {
+					E11F560930BF460F005EB298 = {
+						CreatedOnToolsVersion = 26.5;
+					};
 					E1493D12307E6751005A2135 = {
 						CreatedOnToolsVersion = 26.5;
 					};
@@ -186,6 +301,8 @@
 			packageReferences = (
 				E1493D78307E78F9005A2135 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 				E1493D85307E796A005A2135 /* XCRemoteSwiftPackageReference "Kingfisher" */,
+				E11F566730C2FE58005EB298 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
+				E11F566A30C2FE6C005EB298 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E1493D14307E6751005A2135 /* Products */;
@@ -194,11 +311,19 @@
 			targets = (
 				E1493D12307E6751005A2135 /* CruiseCompanion */,
 				E170125930ACC86700F3DC0B /* CruiseCompanionTests */,
+				E11F560930BF460F005EB298 /* CruiseWidgetsExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		E11F560830BF460F005EB298 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E1493D11307E6751005A2135 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -216,6 +341,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		E11F560630BF460F005EB298 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E1493D0F307E6751005A2135 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -233,6 +365,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		E11F561D30BF4611005EB298 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E11F560930BF460F005EB298 /* CruiseWidgetsExtension */;
+			targetProxy = E11F561C30BF4611005EB298 /* PBXContainerItemProxy */;
+		};
 		E170125F30ACC86700F3DC0B /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = E1493D12307E6751005A2135 /* CruiseCompanion */;
@@ -241,6 +378,68 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		E11F562030BF4611005EB298 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = CruiseWidgetsExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = U97K2G9BTB;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CruiseWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = CruiseWidgets;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gleamwave.CruiseCompanion.CruiseWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E11F562130BF4611005EB298 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = CruiseWidgetsExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = U97K2G9BTB;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CruiseWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = CruiseWidgets;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gleamwave.CruiseCompanion.CruiseWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		E1493D1E307E6752005A2135 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReferenceAnchor = E1493D15307E6751005A2135 /* CruiseCompanion */;
@@ -373,6 +572,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CruiseCompanion/CruiseCompanion.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = U97K2G9BTB;
@@ -392,6 +592,10 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.gleamwave.CruiseCompanion;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -408,6 +612,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CruiseCompanion/CruiseCompanion.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = U97K2G9BTB;
@@ -427,6 +632,10 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.gleamwave.CruiseCompanion;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -481,6 +690,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		E11F561F30BF4611005EB298 /* Build configuration list for PBXNativeTarget "CruiseWidgetsExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E11F562030BF4611005EB298 /* Debug */,
+				E11F562130BF4611005EB298 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		E1493D0E307E6751005A2135 /* Build configuration list for PBXProject "CruiseCompanion" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -511,6 +729,22 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		E11F566730C2FE58005EB298 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.13.0;
+			};
+		};
+		E11F566A30C2FE6C005EB298 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.1.0;
+			};
+		};
 		E1493D78307E78F9005A2135 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/supabase/supabase-swift";
@@ -518,6 +752,8 @@
 				kind = upToNextMajorVersion;
 				minimumVersion = 2.5.1;
 			};
+			traits = (
+			);
 		};
 		E1493D85307E796A005A2135 /* XCRemoteSwiftPackageReference "Kingfisher" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -530,6 +766,16 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		E11F566830C2FE58005EB298 /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E11F566730C2FE58005EB298 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
+		};
+		E11F566B30C2FE6C005EB298 /* GoogleUserMessagingPlatform */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E11F566A30C2FE6C005EB298 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */;
+			productName = GoogleUserMessagingPlatform;
+		};
 		E1493D79307E78F9005A2135 /* Auth */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = E1493D78307E78F9005A2135 /* XCRemoteSwiftPackageReference "supabase-swift" */;

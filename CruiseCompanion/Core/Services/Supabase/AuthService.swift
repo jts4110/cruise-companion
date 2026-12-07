@@ -8,6 +8,7 @@
 import Foundation
 import Observation
 import Supabase
+import WidgetKit
 
 enum AppAuthError: LocalizedError {
     case emailConfirmationRequired
@@ -26,8 +27,11 @@ enum AppAuthError: LocalizedError {
 class AuthService {
     private(set) var currentUser: User?
     private(set) var isRestoringSession = true
+    var isResettingPassword = false        // true while the "choose a new password" screen is showing
+    var recoveryError: String?
     var isAuthenticated: Bool { currentUser != nil }
     var currentUserEmail: String? { currentUser?.email }
+    var currentUserId: UUID? { currentUser?.id }
 
     private let notificationService: any NotificationServiceProtocol = LocalNotificationService()
 
@@ -43,7 +47,8 @@ class AuthService {
             let session = try await supabase.auth.session
             currentUser = session.user
         } catch {
-            currentUser = nil   // no saved session is normal on first launch
+            // Offline with an expired session: stay signed in, so saved data is still available
+            currentUser = (error is URLError) ? supabase.auth.currentUser : nil
         }
         isRestoringSession = false
     }
@@ -84,7 +89,50 @@ class AuthService {
 
     func signOut() async throws {
         try await supabase.auth.signOut()
-        // The next person to sign in on this phone must not get this user's alerts
+        await clearLocalData()
+    }
+
+    // MARK: - Password reset
+
+    func sendPasswordReset(email: String) async throws {
+        try await supabase.auth.resetPasswordForEmail(
+            email,
+            redirectTo: URL(string: "cruisecompanion://reset-password")
+        )
+    }
+
+    // Called when the user taps the link in the reset email
+    func handleRecoveryLink(_ url: URL) async {
+        do {
+            _ = try await supabase.auth.session(from: url)
+            isResettingPassword = true
+        } catch {
+            recoveryError = "That reset link is invalid or has expired. Request a new one."
+        }
+    }
+
+    func updatePassword(_ newPassword: String) async throws {
+        try await supabase.auth.update(user: UserAttributes(password: newPassword))
+        isResettingPassword = false
+    }
+
+    // MARK: - Account deletion (an App Store requirement)
+
+    // The server function deletes the user's data, photos, and login
+    func deleteAccount() async throws {
+        try await supabase.functions.invoke("delete-account")
+        // The login no longer exists, so only this phone needs clearing
+        try? await supabase.auth.signOut(scope: .local)
+        currentUser = nil
+        await clearLocalData()
+    }
+
+    // Removes everything stored on this phone for the current user
+    private func clearLocalData() async {
         await notificationService.cancelEverything()
+        await CacheStore.shared.clear()
+        await LiveActivityManager.endAll()
+        WidgetSnapshot.save(nil)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
