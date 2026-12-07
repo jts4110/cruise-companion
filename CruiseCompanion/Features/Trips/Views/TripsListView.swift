@@ -6,13 +6,13 @@
 //
 
 import SwiftUI
-import Kingfisher
 
 struct TripsListView: View {
     @Environment(AuthService.self) private var authService
     @Environment(DeepLinkRouter.self) private var router
     @Environment(AdsManager.self) private var ads
     @Environment(NetworkMonitor.self) private var network
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var viewModel = TripsViewModel()
     @State private var selectedTripID: UUID?
@@ -142,6 +142,7 @@ struct TripsListView: View {
 
     private var sidebar: some View {
         content
+            .screenBackground()
             .navigationTitle("My Trips")
             .safeAreaInset(edge: .top, spacing: 0) {
                 archivePicker
@@ -218,16 +219,18 @@ struct TripsListView: View {
         switch viewModel.state {
         case .idle, .loading:
             ProgressView("Loading trips…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
         case .error(let error):
-            ContentUnavailableView {
-                Label("Couldn't load trips", systemImage: "wifi.exclamationmark")
-            } description: {
-                Text(TripsViewModel.friendlyMessage(for: error))
-            } actions: {
+            EmptyStateView(
+                systemImage: "wifi.exclamationmark",
+                title: "Couldn’t load trips",
+                message: TripsViewModel.friendlyMessage(for: error)
+            ) {
                 Button("Try Again") {
                     Task { await viewModel.loadTrips() }
                 }
+                .buttonStyle(PrimaryButtonStyle())
             }
 
         case .loaded:
@@ -236,11 +239,17 @@ struct TripsListView: View {
                 emptyState
             } else {
                 List(selection: $selectedTripID) {
+                    if !showArchive, let nextUp = viewModel.nextUp {
+                        NextUpCard(nextUp: nextUp)
+                            .cardRow(top: 8, bottom: 6)
+                    }
                     ForEach(trips) { trip in
                         tripRow(trip)
                     }
                 }
-                .animation(.default, value: trips.map(\.id))
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .animation(.snappy, value: trips.map(\.id))
                 .refreshable { await viewModel.loadTrips() }
             }
         }
@@ -249,38 +258,41 @@ struct TripsListView: View {
     @ViewBuilder
     private var emptyState: some View {
         if showArchive {
-            ContentUnavailableView(
-                "No archived trips",
-                systemImage: "archivebox",
-                description: Text("Trips move here automatically after they end.")
+            EmptyStateView(
+                systemImage: "archivebox.fill",
+                title: "No archived trips",
+                message: "Trips move here automatically after they end."
             )
         } else if allTrips.isEmpty {
-            ContentUnavailableView {
-                Label("No trips yet", systemImage: "ferry")
-            } description: {
-                Text("Add a trip, import an itinerary, or join one with an invite code.")
-            } actions: {
+            EmptyStateView(
+                systemImage: "ferry.fill",
+                title: "Plan your first cruise",
+                message: "Add a trip, import an itinerary, or join a trip with an invite code."
+            ) {
                 Button("Add a Trip") { showAddTrip = true }
+                    .buttonStyle(PrimaryButtonStyle())
                 Button("Import an Itinerary") { showImport = true }
                 Button("Join a Trip") { showJoin = true }
             }
         } else {
-            ContentUnavailableView(
-                "No upcoming trips",
-                systemImage: "ferry",
-                description: Text("Your finished trips are in the Archive.")
+            EmptyStateView(
+                systemImage: "sun.max.fill",
+                title: "No upcoming trips",
+                message: "Your finished trips are in the Archive."
             )
         }
     }
 
     private func tripRow(_ trip: Trip) -> some View {
         let access = viewModel.access(for: trip, userId: authService.currentUserId)
-        return TripRow(
+        return TripCard(
             trip: trip,
             coverURL: viewModel.coverURL(for: trip),
-            isShared: !access.isOwner
+            isShared: !access.isOwner,
+            isSelected: sizeClass == .regular && selectedTripID == trip.id
         )
         .tag(trip.id)
+        .cardRow()
         .swipeActions {
             if access.isOwner {
                 Button(role: .destructive) {
@@ -334,77 +346,12 @@ struct TripsListView: View {
             }
             .id(trip.id)
         } else {
-            ContentUnavailableView(
-                "Select a trip",
-                systemImage: "ferry",
-                description: Text("Choose a trip to see its ports, forecast, and packing list.")
+            EmptyStateView(
+                systemImage: "map.fill",
+                title: "Select a trip",
+                message: "Choose a trip to see its route, forecasts, and packing list."
             )
-        }
-    }
-}
-
-struct TripRow: View {
-    let trip: Trip
-    let coverURL: URL?
-    let isShared: Bool
-
-    @State private var imageFailed = false
-    @Environment(\.displayScale) private var displayScale
-    @ScaledMetric(relativeTo: .headline) private var thumbnailSize: CGFloat = 60
-
-    var body: some View {
-        HStack(spacing: Theme.Spacing.medium) {
-            thumbnail
-                .frame(width: thumbnailSize, height: thumbnailSize)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .accessibilityHidden(true)   // decorative, the row text already says everything
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(trip.name)
-                    .font(.headline)
-                if let ship = trip.shipName {
-                    Text(ship)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Text("\(trip.startDate.formatted(date: .abbreviated, time: .omitted)) – \(trip.endDate.formatted(date: .abbreviated, time: .omitted))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text(trip.countdownText())
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                if isShared {
-                    Label("Shared with you", systemImage: "person.2.fill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private var thumbnail: some View {
-        if let coverURL, !imageFailed {
-            KFImage(coverURL)
-                .placeholder { placeholder(failed: false) }
-                .setProcessor(DownsamplingImageProcessor(size: CGSize(width: 240, height: 240)))
-                .scaleFactor(displayScale)
-                .cacheOriginalImage()   // the trip header reuses the same download
-                .onFailure { _ in imageFailed = true }
-                .resizable()
-                .scaledToFill()
-        } else {
-            placeholder(failed: imageFailed)
-        }
-    }
-
-    private func placeholder(failed: Bool) -> some View {
-        ZStack {
-            Color.accentColor.opacity(0.12)
-            Image(systemName: failed ? "photo.badge.exclamationmark" : "ferry")
-                .foregroundStyle(Color.accentColor)
+            .screenBackground()
         }
     }
 }

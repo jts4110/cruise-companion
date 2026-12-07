@@ -20,6 +20,7 @@ struct PackingListView: View {
 
     var body: some View {
         content
+            .screenBackground()
             .navigationTitle("Packing List")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -48,7 +49,9 @@ struct PackingListView: View {
             } message: {
                 Text(viewModel.actionError ?? "")
             }
-            .task { await viewModel.load() }
+            .task {
+                await viewModel.load()
+            }
     }
 
     @ViewBuilder
@@ -56,100 +59,95 @@ struct PackingListView: View {
         switch viewModel.state {
         case .idle, .loading:
             ProgressView("Loading packing list…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
         case .error(let error):
-            ContentUnavailableView {
-                Label("Couldn't load your list", systemImage: "wifi.exclamationmark")
-            } description: {
-                Text(UserFacingError.message(for: error))
-            } actions: {
+            EmptyStateView(
+                systemImage: "wifi.exclamationmark",
+                title: "Couldn’t load your list",
+                message: UserFacingError.message(for: error)
+            ) {
                 Button("Try Again") {
-                    Task { await viewModel.load() }
+                    Task {
+                        await viewModel.load()
+                    }
                 }
             }
 
-        case .loaded(let items):
-            if items.isEmpty {
-                ContentUnavailableView {
-                    Label("Nothing to pack yet", systemImage: "suitcase")
-                } description: {
-                    Text(access.canEdit ? "Start with a ready-made list, or add your own items." : "Nothing has been added to this list yet.")
-                } actions: {
+        case .loaded:
+            if viewModel.items.isEmpty {
+                EmptyStateView(
+                    systemImage: "suitcase",
+                    title: "No packing items yet",
+                    message: "Add items manually or start with a cruise essentials checklist."
+                ) {
                     if access.canEdit {
                         Button("Add Starter List") {
-                            Task { await viewModel.addStarterList() }
+                            Task {
+                                await viewModel.addStarterList()
+                            }
                         }
-                        Button("Add an Item") { showAddItem = true }
+                        .buttonStyle(.borderedProminent)
                     }
                 }
             } else {
-                list
-            }
-        }
-    }
-
-    private var list: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-                    Text("\(viewModel.packedCount) of \(viewModel.items.count) packed")
-                        .font(.headline)
-                    ProgressView(
-                        value: Double(viewModel.packedCount),
-                        total: Double(max(viewModel.items.count, 1))
-                    )
-                    .animation(.easeInOut, value: viewModel.packedCount)
-                }
-                .padding(.vertical, 4)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Packing progress")
-                .accessibilityValue("\(viewModel.packedCount) of \(viewModel.items.count) items packed")
-            }
-
-            ForEach(viewModel.groups) { group in
-                Section {
-                    ForEach(group.items) { item in
-                        row(item)
+                List {
+                    Section {
+                        HStack {
+                            Text("Packed")
+                                .font(.headline)
+                            Spacer()
+                            Text("\(viewModel.packedCount) of \(viewModel.items.count)")
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                } header: {
-                    Text(group.category)
-                        .accessibilityAddTraits(.isHeader)
+
+                    ForEach(viewModel.groups) { group in
+                        Section(group.category) {
+                            ForEach(group.items) { item in
+                                packingRow(for: item)
+                            }
+                            .onDelete { offsets in
+                                guard access.canEdit else { return }
+                                for index in offsets {
+                                    let item = group.items[index]
+                                    Task {
+                                        await viewModel.delete(item)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .refreshable {
+                    await viewModel.load()
                 }
             }
         }
-        .animation(.default, value: viewModel.items.map(\.id))
-        .refreshable { await viewModel.load() }
     }
 
-    private func row(_ item: PackingItem) -> some View {
+    private func packingRow(for item: PackingItem) -> some View {
         Button {
-            Task { await viewModel.togglePacked(item) }
+            guard access.canEdit else { return }
+            Task {
+                await viewModel.togglePacked(item)
+            }
         } label: {
-            HStack(spacing: Theme.Spacing.medium) {
+            HStack(spacing: 12) {
                 Image(systemName: item.isPacked ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(item.isPacked ? Color.accentColor : .secondary)
                     .font(.title3)
-                    .foregroundStyle(item.isPacked ? Color.green : Color.secondary)
-                    .accessibilityHidden(true)
+
                 Text(item.title)
                     .strikethrough(item.isPacked)
-                    .foregroundStyle(item.isPacked ? Color.secondary : Color.primary)
+                    .foregroundStyle(item.isPacked ? .secondary : .primary)
+
                 Spacer()
             }
-            .animation(.default, value: item.isPacked)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!access.canEdit)
-        .accessibilityValue(item.isPacked ? "Packed" : "Not packed")
-        .accessibilityHint(access.canEdit ? "Double tap to change" : "")
-        .sensoryFeedback(.selection, trigger: item.isPacked)
-        .swipeActions {
-            if access.canEdit {
-                Button(role: .destructive) {
-                    Task { await viewModel.delete(item) }
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
-            }
-        }
     }
 }

@@ -1,15 +1,15 @@
 //
-//  ShipTrackingSection.swift
+//  ShipTrackingCard.swift
 //  CruiseCompanion
 //
-//  Created by Jonathan Smith on 12/1/26.
+//  Created by Jonathan Smith on 12/7/26.
 //
 
 import SwiftUI
 import MapKit
 
-// A section for the trip screen that shows where the ship is, on request
-struct ShipTrackingSection: View {
+// Where the ship is, on request, as a card on the trip screen
+struct ShipTrackingCard: View {
     @State private var viewModel: ShipTrackingViewModel
 
     init(shipName: String) {
@@ -17,24 +17,29 @@ struct ShipTrackingSection: View {
     }
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            Label("Your ship", systemImage: "location.viewfinder")
+                .font(.headline)
+
             content
-        } header: {
-            Text("Ship")
-        } footer: {
+
             Text("Positions come from ship AIS signals. They can be several minutes old, and coverage is best near coasts and ports.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
+        .padding(Theme.Spacing.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
     }
 
     @ViewBuilder
     private var content: some View {
         switch viewModel.state {
         case .idle:
-            Button {
+            Button("Where’s my ship?") {
                 Task { await viewModel.load() }
-            } label: {
-                Label("Where’s my ship?", systemImage: "location.viewfinder")
             }
+            .buttonStyle(PrimaryButtonStyle())
 
         case .loading:
             LoadingRow(text: "Finding \(viewModel.shipName)…")
@@ -60,8 +65,8 @@ struct ShipTrackingSection: View {
             Marker(position.name, systemImage: "ferry.fill", coordinate: coordinate)
         }
         .allowsHitTesting(false)
-        .frame(height: 200)
-        .listRowInsets(EdgeInsets())
+        .frame(height: 180)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityHidden(true)
 
         VStack(alignment: .leading, spacing: 4) {
@@ -93,5 +98,6 @@ struct ShipTrackingSection: View {
         } label: {
             Label("Refresh", systemImage: "arrow.clockwise")
         }
+        .buttonStyle(.borderless)
     }
 }

@@ -16,11 +16,13 @@ struct CruiseCompanionApp: App {
 
     init() {
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
+        Self.useRoundedNavigationTitles()
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .fontDesign(.rounded)
                 .environment(authService)
                 .environment(router)
                 .environment(ads)
@@ -32,5 +34,21 @@ struct CruiseCompanionApp: App {
                     }
                 }
         }
+    }
+
+    // The navigation bar titles are drawn by UIKit, so they need their own rounded fonts
+    private static func useRoundedNavigationTitles() {
+        func rounded(size: CGFloat, weight: UIFont.Weight, style: UIFont.TextStyle) -> UIFont {
+            let base = UIFont.systemFont(ofSize: size, weight: weight)
+            let descriptor = base.fontDescriptor.withDesign(.rounded) ?? base.fontDescriptor
+            return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size))
+        }
+
+        UINavigationBar.appearance().largeTitleTextAttributes = [
+            .font: rounded(size: 34, weight: .bold, style: .largeTitle)
+        ]
+        UINavigationBar.appearance().titleTextAttributes = [
+            .font: rounded(size: 17, weight: .semibold, style: .headline)
+        ]
     }
 }

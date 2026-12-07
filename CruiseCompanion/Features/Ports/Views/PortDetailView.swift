@@ -17,6 +17,7 @@ struct PortDetailView: View {
     @State private var excursionsViewModel: ExcursionsViewModel
     @State private var showEdit = false
     @State private var showAddExcursion = false
+    @State private var showExplorer = false
     @State private var isTrackingOnLockScreen = false
 
     init(port: Port, portsViewModel: PortsViewModel, access: TripAccess) {
@@ -31,6 +32,8 @@ struct PortDetailView: View {
         portsViewModel.ports.first { $0.id == initialPort.id } ?? initialPort
     }
 
+    private var zone: TimeZone { port.portTimeZone }
+
     private var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: port.latitude, longitude: port.longitude)
     }
@@ -41,78 +44,34 @@ struct PortDetailView: View {
 
     var body: some View {
         List {
-            Section {
-                Map(initialPosition: .region(MKCoordinateRegion(
-                    center: coordinate,
-                    span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08)
-                ))) {
-                    Marker(port.name, coordinate: coordinate)
-                }
-                .allowsHitTesting(false)   // a static preview, so it does not fight the list's scrolling
-                .frame(height: 220)
-                .listRowInsets(EdgeInsets())
-                .accessibilityHidden(true)   // the Explore link below is the accessible way in
+            hero
+                .cardRow(top: 0, bottom: 8, horizontal: 0)
 
-                NavigationLink {
-                    PortExplorerView(port: port)
-                } label: {
-                    Label("Explore around the port", systemImage: "map")
-                }
-            }
+            scheduleCard
+                .cardRow()
 
-            Section {
-                timeRow("Arrives", port.arrivalAt.portTimeString(in: port.portTimeZone))
-                timeRow("All aboard", port.allAboardAt.portTimeString(in: port.portTimeZone), emphasized: true)
-                timeRow("All aboard on your phone", port.allAboardAt.portTimeString(in: .current))
+            forecastCard
+                .cardRow()
 
-                if port.allAboardAt > Date() {
-                    Button {
-                        LiveActivityManager.start(for: port, tripName: portsViewModel.trip.name)
-                        isTrackingOnLockScreen = LiveActivityManager.isTracking(portId: port.id)
-                    } label: {
-                        Label(
-                            isTrackingOnLockScreen ? "Counting down on your Lock Screen" : "Count down on my Lock Screen",
-                            systemImage: "lock.iphone"
-                        )
-                    }
-                    .disabled(isTrackingOnLockScreen)
-                }
-            } header: {
-                Text("Schedule (\(port.timeZone))")
-            }
+            excursionsHeader
+                .cardRow(top: 14, bottom: 4)
 
-            Section {
-                forecastContent
-            } header: {
-                Text("Forecast")
-            } footer: {
-                Text("For the day you arrive, at the port.")
-            }
+            excursionRows
 
-            Section {
-                excursionsContent
-                if access.canEdit {
-                    Button {
-                        showAddExcursion = true
-                    } label: {
-                        Label("Add Excursion", systemImage: "plus.circle")
-                    }
-                }
-            } header: {
-                Text("Excursions")
-            } footer: {
-                if excursionsViewModel.bookedTotal > 0 {
-                    Text("Booked total: \(excursionsViewModel.bookedTotal, format: .currency(code: currencyCode))")
-                }
+            if access.canEdit {
+                addExcursionButton
+                    .cardRow(top: 8, bottom: 6)
             }
 
             if let notes = port.notes, !notes.isEmpty {
-                Section("Notes") {
-                    Text(notes)
-                }
+                notesCard(notes)
+                    .cardRow(top: 14, bottom: 24)
             }
         }
-        .animation(.default, value: excursionsViewModel.excursions.map(\.id))
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
+        .animation(.snappy, value: excursionsViewModel.excursions.map(\.id))
         .animation(.default, value: excursionsViewModel.bookedTotal)
         .refreshable {
             await portsViewModel.loadPorts(force: true)
@@ -128,10 +87,13 @@ struct PortDetailView: View {
                 }
             }
         }
+        .navigationDestination(isPresented: $showExplorer) {
+            PortExplorerView(port: port)
+        }
         // Reloads on first appearance and again whenever the arrival time is edited
         .task(id: port.arrivalAt) { await viewModel.loadForecast(for: port) }
-        .task {
-            await excursionsViewModel.load()
+        .task { await excursionsViewModel.load() }
+        .onAppear {
             isTrackingOnLockScreen = LiveActivityManager.isTracking(portId: port.id)
         }
         .sheet(isPresented: $showEdit) {
@@ -153,30 +115,145 @@ struct PortDetailView: View {
         }
     }
 
-    private func reloadExcursions() {
-        Task { await excursionsViewModel.load() }
+    // MARK: - Hero
+
+    private var heroSubtitle: String {
+        let day = port.arrivalAt.portDayString(in: zone)
+        if let country = port.country, !country.isEmpty {
+            return "\(country) · \(day)"
+        }
+        return day
     }
 
-    private func timeRow(_ title: String, _ value: String, emphasized: Bool = false) -> some View {
+    private var hero: some View {
+        ZStack(alignment: .bottomLeading) {
+            Map(initialPosition: .region(MKCoordinateRegion(
+                center: coordinate,
+                span: MKCoordinateSpan(latitudeDelta: 0.06, longitudeDelta: 0.06)
+            ))) {
+                Marker(port.name, coordinate: coordinate)
+            }
+            .allowsHitTesting(false)   // a static preview, so it does not fight the list's scrolling
+            .accessibilityHidden(true)
+
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.7)],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    if let flag = CountryFlag.emoji(for: port.country) {
+                        Text(flag)
+                            .font(.largeTitle)
+                            .accessibilityHidden(true)
+                    }
+                    Text(port.name)
+                        .font(.largeTitle.weight(.bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                }
+                Text(heroSubtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.92))
+            }
+            .padding(Theme.Spacing.medium)
+        }
+        .frame(height: 260)
+        .frame(maxWidth: .infinity)
+        .clipShape(UnevenRoundedRectangle(cornerRadii: RectangleCornerRadii(bottomLeading: 28, bottomTrailing: 28), style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            Button {
+                showExplorer = true
+            } label: {
+                Label("Explore", systemImage: "map.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.regularMaterial, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(12)
+            .accessibilityLabel("Explore around the port")
+        }
+    }
+
+    // MARK: - Schedule
+
+    private var scheduleCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top) {
+                timeBlock(title: "ARRIVES", value: port.arrivalAt.portClockString(in: zone), tint: .primary, large: false)
+                Spacer()
+                timeBlock(title: "ALL ABOARD", value: port.allAboardAt.portClockString(in: zone), tint: Theme.sunset, large: true)
+            }
+
+            Divider()
+
+            Text("Times are on the port’s clock (\(port.timeZone)). On your phone, all aboard is \(port.allAboardAt.portClockString(in: .current)).")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+            if port.allAboardAt > Date() {
+                Button {
+                    LiveActivityManager.start(for: port, tripName: portsViewModel.trip.name)
+                    isTrackingOnLockScreen = LiveActivityManager.isTracking(portId: port.id)
+                } label: {
+                    Label(
+                        isTrackingOnLockScreen ? "Counting down on your Lock Screen" : "Count down on my Lock Screen",
+                        systemImage: "lock.iphone"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.borderless)
+                .disabled(isTrackingOnLockScreen)
+            }
+        }
+        .padding(Theme.Spacing.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
+    }
+
+    private func timeBlock(title: String, value: String, tint: Color, large: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(tint == .primary ? Color.secondary : tint)
             Text(value)
-                .font(emphasized ? .headline : .body)
+                .font(large ? .title.weight(.bold) : .title2.weight(.semibold))
+                .foregroundStyle(tint)
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 
+    // MARK: - Forecast
+
+    private var forecastCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            Text("FORECAST")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            forecastBody
+
+            Text("For the day you arrive, at the port.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(Theme.Spacing.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
+    }
+
     @ViewBuilder
-    private var forecastContent: some View {
+    private var forecastBody: some View {
         switch viewModel.forecast {
         case .idle, .loading:
             LoadingRow(text: "Loading forecast…")
 
         case .loaded(let forecast):
-            ForecastSummaryView(forecast: forecast)
+            ForecastHighlight(forecast: forecast)
 
         case .error(let error):
             forecastErrorRow(error)
@@ -195,16 +272,37 @@ struct PortDetailView: View {
         }
     }
 
+    // MARK: - Excursions
+
+    private var excursionsHeader: some View {
+        HStack(alignment: .firstTextBaseline) {
+            SectionTitle(text: "Excursions")
+            if excursionsViewModel.bookedTotal > 0 {
+                Text("Booked \(excursionsViewModel.bookedTotal, format: .currency(code: currencyCode))")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
     @ViewBuilder
-    private var excursionsContent: some View {
+    private var excursionRows: some View {
         switch excursionsViewModel.state {
         case .idle, .loading:
             LoadingRow(text: "Loading excursions…")
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardStyle()
+                .cardRow()
 
         case .error(let error):
             ErrorRow(message: UserFacingError.message(for: error)) {
-                reloadExcursions()
+                Task { await excursionsViewModel.load() }
             }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardStyle()
+            .cardRow()
 
         case .loaded(let excursions):
             if excursions.isEmpty {
@@ -213,6 +311,9 @@ struct PortDetailView: View {
                     title: "No excursions planned yet",
                     message: access.canEdit ? "Add tours and activities for this port." : nil
                 )
+                .padding(14)
+                .cardStyle()
+                .cardRow()
             } else {
                 ForEach(excursions) { excursion in
                     excursionRow(excursion)
@@ -227,8 +328,9 @@ struct PortDetailView: View {
                 Task { await excursionsViewModel.toggleBooked(excursion) }
             } label: {
                 Image(systemName: excursion.isBooked ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
+                    .font(.title2)
                     .foregroundStyle(excursion.isBooked ? Color.green : Color.secondary)
+                    .symbolEffect(.bounce, value: excursion.isBooked)
             }
             .buttonStyle(.plain)
             .disabled(!access.canEdit)
@@ -236,11 +338,11 @@ struct PortDetailView: View {
             .accessibilityHint(access.canEdit ? "Double tap to change" : "")
             .sensoryFeedback(.selection, trigger: excursion.isBooked)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(excursion.title)
                     .font(.headline)
                 if let startsAt = excursion.startsAt {
-                    Text(startsAt.portTimeString(in: port.portTimeZone))
+                    Text(startsAt.portTimeString(in: zone))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -260,11 +362,14 @@ struct PortDetailView: View {
 
             // Text next to the icon, so status never depends on color alone
             Text(excursion.isBooked ? "Booked" : "Not booked")
-                .font(.caption)
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(excursion.isBooked ? Color.green : Color.secondary)
                 .accessibilityHidden(true)
         }
-        .padding(.vertical, 2)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
+        .cardRow(top: 5, bottom: 5)
         .swipeActions {
             if access.canEdit {
                 Button(role: .destructive) {
@@ -275,24 +380,62 @@ struct PortDetailView: View {
             }
         }
     }
+
+    private var addExcursionButton: some View {
+        Button {
+            showAddExcursion = true
+        } label: {
+            Label("Add Excursion", systemImage: "plus.circle.fill")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(14)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.accentColor)
+        .cardStyle()
+    }
+
+    private func notesCard(_ notes: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("NOTES")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(notes)
+        }
+        .padding(Theme.Spacing.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
+    }
 }
 
 // The loaded forecast, in its own view so the compiler has less to work out at once
-private struct ForecastSummaryView: View {
+private struct ForecastHighlight: View {
     let forecast: DailyForecast
+
+    @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 52
+    @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize: CGFloat = 44
+
+    private var high: Int { Int(forecast.highF.rounded()) }
 
     var body: some View {
         HStack(spacing: Theme.Spacing.medium) {
             Image(systemName: forecast.conditionSymbol)
-                .font(.largeTitle)
+                .font(.system(size: iconSize))
                 .symbolRenderingMode(.multicolor)
+
             VStack(alignment: .leading, spacing: 2) {
+                Text("\(high)°")
+                    .font(.system(size: temperatureSize, weight: .bold, design: .rounded))
                 Text(forecast.conditionText)
                     .font(.headline)
                 Text(forecast.temperatureSummary)
-                Text(forecast.rainSummary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Label(forecast.rainSummary, systemImage: "drop.fill")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+            Spacer()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(forecast.accessibilityDescription)

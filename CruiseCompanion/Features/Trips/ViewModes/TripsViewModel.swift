@@ -8,6 +8,14 @@
 import Foundation
 import Observation
 
+// The next all-aboard moment across all of the user's trips, for the card at the top of the list
+struct NextUp {
+    let portName: String
+    let tripName: String
+    let allAboard: Date
+    let timeZoneIdentifier: String
+}
+
 @MainActor
 @Observable
 final class TripsViewModel {
@@ -16,6 +24,7 @@ final class TripsViewModel {
 
     private(set) var state: LoadingState<[Trip]> = .idle
     private(set) var memberships: [UUID: String] = [:]   // trip id -> "viewer" or "editor"
+    private(set) var nextUp: NextUp?
     var actionError: String?   // shown in an alert when something fails
 
     private let service: any TripServiceProtocol
@@ -153,8 +162,8 @@ final class TripsViewModel {
         await loadTrips()
     }
 
-    // Rebuilds every pending alert, the widget, and the Lock Screen countdown from the database.
-    // It is throttled because it fetches every port.
+    // Rebuilds every pending alert, the widget, the Lock Screen countdown, and the "next up" card
+    // from the database. It is throttled because it fetches every port.
     private func syncAlerts() async {
         if let last = lastAlertSyncAt, Date().timeIntervalSince(last) < Self.alertSyncInterval {
             return
@@ -162,12 +171,25 @@ final class TripsViewModel {
         guard let ports = try? await portService.fetchAllPorts() else { return }
         let trips = state.value ?? []
 
+        nextUp = Self.nextUp(from: ports, trips: trips)
         if await notificationService.isAuthorized() {
             await notificationService.replaceAll(with: ports)
         }
         WidgetSnapshotStore.update(ports: ports, trips: trips)
         await LiveActivityManager.sync(ports: ports, trips: trips)
         lastAlertSyncAt = Date()
+    }
+
+    static func nextUp(from ports: [Port], trips: [Trip]) -> NextUp? {
+        let names = Dictionary(trips.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let upcoming = ports.filter { $0.allAboardAt > Date() }
+        guard let next = upcoming.min(by: { $0.allAboardAt < $1.allAboardAt }) else { return nil }
+        return NextUp(
+            portName: next.name,
+            tripName: names[next.tripId] ?? "Your cruise",
+            allAboard: next.allAboardAt,
+            timeZoneIdentifier: next.timeZone
+        )
     }
 
     static func friendlyMessage(for error: Error) -> String {

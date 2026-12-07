@@ -11,7 +11,7 @@ struct AuthView: View {
     @State private var viewModel: AuthViewModel
     @State private var showPassword = false
     @FocusState private var focusedField: Field?
-    @ScaledMetric(relativeTo: .largeTitle) private var logoSize: CGFloat = 60
+    @ScaledMetric(relativeTo: .largeTitle) private var logoSize: CGFloat = 54
 
     enum Field { case email, password }
 
@@ -20,37 +20,49 @@ struct AuthView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: Theme.Spacing.large) {
-                header
-                form
-                toggleModeButton
+        ZStack {
+            OceanBackdrop()
+                .ignoresSafeArea()
+
+            ScrollView {
+                VStack(spacing: 28) {
+                    header
+                    formCard
+                    toggleModeButton
+                }
+                .padding(Theme.Spacing.medium)
+                .frame(maxWidth: 480)
+                .frame(maxWidth: .infinity)
             }
-            .padding(Theme.Spacing.medium)
-            .frame(maxWidth: 480)
-            .frame(maxWidth: .infinity)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .scrollDismissesKeyboard(.interactively)
     }
 
     private var header: some View {
         VStack(spacing: Theme.Spacing.small) {
-            Image(systemName: "ferry.fill")
-                .font(.system(size: logoSize))
-                .foregroundStyle(Color.accentColor)
-                .accessibilityHidden(true)
+            ZStack {
+                Circle()
+                    .fill(.white.opacity(0.18))
+                    .frame(width: 104, height: 104)
+                Image(systemName: "ferry.fill")
+                    .font(.system(size: logoSize))
+                    .foregroundStyle(.white)
+            }
+            .accessibilityHidden(true)
+
             Text("Cruise Companion")
                 .font(.largeTitle.bold())
+                .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             Text("Never miss all aboard")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.9))
         }
-        .padding(.top, 40)
+        .padding(.top, 36)
     }
 
-    private var form: some View {
+    private var formCard: some View {
         VStack(spacing: Theme.Spacing.medium) {
             emailField
             passwordField
@@ -98,6 +110,9 @@ struct AuthView: View {
                     .multilineTextAlignment(.center)
             }
         }
+        .padding(20)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: .black.opacity(0.25), radius: 20, x: 0, y: 10)
         .animation(.default, value: viewModel.errorMessage)
         .animation(.default, value: viewModel.infoMessage)
     }
@@ -166,6 +181,7 @@ struct AuthView: View {
             }
         }
         .font(.subheadline)
+        .foregroundStyle(.white)
     }
 
     private func submit() async {
