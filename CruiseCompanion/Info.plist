@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>GADApplicationIdentifier</key>
-    <string>ca-app-pub-3940256099942544~1458002511</string>
+    <string>ca-app-pub-5461347850745801~5648668957</string>
     <key>NSUserTrackingUsageDescription</key>
     <string>This lets Cruise Companion show ads that are more relevant to you. You can say no and still use every feature.</string>
     <key>ITSAppUsesNonExemptEncryption</key>

@@ -13,7 +13,7 @@ import UserMessagingPlatform
 
 enum AdConfig {
     // Google's TEST banner ad unit. Replace it with your real banner ad unit ID from AdMob before release.
-    static let bannerUnitID = "ca-app-pub-3940256099942544/2435281174"
+    static let bannerUnitID = "ca-app-pub-5461347850745801/6657343340"
 }
 
 // Handles consent, Apple's tracking prompt, and starting the ads SDK, in that order
