@@ -7,6 +7,7 @@
 
 import Foundation
 import Observation
+import PDFKit
 
 @MainActor
 @Observable
@@ -19,12 +20,21 @@ final class ImportItineraryViewModel {
     var shipName = ""
     var leadMinutes = 30           // all aboard is this many minutes before the ship sails
     var stops: [ImportedStop] = []
+    var perks: [IncludedPerk] = []
     var errorMessage: String?
+    private(set) var warningMessage: String?
     private(set) var statusMessage = ""
     private(set) var usedSmartReader = false
+    private(set) var documentName: String?
+    private(set) var boardingLeadMinutes: Int?
+
+    private var documentText: String?
+    private var sailingStart: RawDay?
+    private var sailingEnd: RawDay?
 
     private let tripService: any TripServiceProtocol
     private let portService: any PortServiceProtocol
+    private let perkService: any PerkServiceProtocol
     private let searchService: any PortSearchServiceProtocol
     private let notificationService: any NotificationServiceProtocol
 
@@ -32,17 +42,49 @@ final class ImportItineraryViewModel {
     init(
         tripService: (any TripServiceProtocol)? = nil,
         portService: (any PortServiceProtocol)? = nil,
+        perkService: (any PerkServiceProtocol)? = nil,
         searchService: (any PortSearchServiceProtocol)? = nil,
         notificationService: (any NotificationServiceProtocol)? = nil
     ) {
         self.tripService = tripService ?? TripService()
         self.portService = portService ?? PortService()
+        self.perkService = perkService ?? PerkService()
         self.searchService = searchService ?? MapKitPortSearchService()
         self.notificationService = notificationService ?? LocalNotificationService()
     }
 
     var smartReaderAvailable: Bool { SmartItineraryReader.isAvailable }
     var includedCount: Int { stops.filter { $0.include && $0.isReady }.count }
+    var canRead: Bool {
+        documentText != nil || !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    // MARK: - Choosing a PDF
+
+    // The PDF is read on this phone. Nothing is uploaded and the file is not kept.
+    func loadPDF(from url: URL) {
+        errorMessage = nil
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+
+        guard let document = PDFDocument(url: url),
+              let text = document.string,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            errorMessage = ItineraryImportError.pdfUnreadable.errorDescription
+            return
+        }
+        documentText = ItineraryText.normalizeLines(text)
+        documentName = url.lastPathComponent
+    }
+
+    func removeDocument() {
+        documentText = nil
+        documentName = nil
+    }
+
+    func showPDFError(_ error: Error) {
+        errorMessage = "We couldn’t open that file. Please try again."
+    }
 
     // MARK: - Reading
 
@@ -51,10 +93,15 @@ final class ImportItineraryViewModel {
         stage = .reading
         do {
             statusMessage = "Reading the itinerary…"
-            let raw = try await extract(from: input)
+            let raw = try await extract(from: documentText ?? input)
             guard !raw.stops.isEmpty else { throw ItineraryImportError.nothingFound }
 
             shipName = raw.shipName ?? ""
+            perks = raw.perks
+            boardingLeadMinutes = raw.boardingLeadMinutes
+            sailingStart = raw.sailingStart
+            sailingEnd = raw.sailingEnd
+
             statusMessage = "Finding each port…"
             var resolved: [ImportedStop] = []
             for stop in raw.stops {
@@ -62,7 +109,7 @@ final class ImportItineraryViewModel {
             }
             stops = resolved
             if tripName.isEmpty {
-                tripName = shipName.isEmpty ? "Imported cruise" : "\(shipName) cruise"
+                tripName = raw.tripTitle ?? (shipName.isEmpty ? "Imported cruise" : "\(shipName) cruise")
             }
             stage = .preview
         } catch {
@@ -91,15 +138,24 @@ final class ImportItineraryViewModel {
     }
 
     private func parse(_ text: String) async -> RawItinerary {
-        if SmartItineraryReader.isAvailable {
-            let focused = ItineraryText.itinerarySection(from: text)
-            if let smart = try? await SmartItineraryReader.read(focused), !smart.stops.isEmpty {
-                usedSmartReader = true
-                return smart
-            }
+        // Confirmations from a cruise line or travel agent have a standard table, so try that first
+        if let confirmation = ConfirmationReader.read(text) {
+            usedSmartReader = false
+            return confirmation
         }
-        usedSmartReader = false
-        return BasicItineraryReader.read(text)
+
+        var result: RawItinerary
+        if SmartItineraryReader.isAvailable,
+           let smart = try? await SmartItineraryReader.read(ItineraryText.itinerarySection(from: text)),
+           !smart.stops.isEmpty {
+            usedSmartReader = true
+            result = smart
+        } else {
+            usedSmartReader = false
+            result = BasicItineraryReader.read(text)
+        }
+        result.perks = ConfirmationReader.perks(in: text)
+        return result
     }
 
     private func fetchPage(_ url: URL) async throws -> String {
@@ -125,31 +181,52 @@ final class ImportItineraryViewModel {
         }
         stop.place = match
         stop.timeZone = zone
-        if let zone, let times = Self.times(for: raw, in: zone, leadMinutes: leadMinutes) {
+
+        // Show "City, Country" instead of the map's name for the spot, which can be a terminal or a pier.
+        // The city keeps the itinerary's own wording, and the country comes from the map match.
+        let typed = PortNaming.parts(from: raw.name)
+        let city = typed.city.isEmpty ? (match.locality ?? match.name) : typed.city
+        stop.displayName = PortNaming.displayName(city: city, country: match.country ?? typed.country)
+
+        if let zone,
+           let times = Self.times(for: raw, in: zone, leadMinutes: leadMinutes, embarkLeadMinutes: boardingLeadMinutes) {
             stop.arrivalAt = times.arrival
             stop.allAboardAt = times.allAboard
         }
         return stop
     }
 
-    // Arrival and all-aboard moments, built on the PORT's clock
-    static func times(for raw: RawStop, in zone: TimeZone, leadMinutes: Int) -> (arrival: Date, allAboard: Date)? {
+    // Arrival and all-aboard moments, built on the PORT's clock. On the first day, the cruise
+    // line's own boarding rule is used when the document states one.
+    static func times(
+        for raw: RawStop,
+        in zone: TimeZone,
+        leadMinutes: Int,
+        embarkLeadMinutes: Int? = nil
+    ) -> (arrival: Date, allAboard: Date)? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
 
-        func moment(minutes: Int) -> Date? {
-            calendar.date(from: DateComponents(
-                year: raw.year, month: raw.month, day: raw.day,
-                hour: minutes / 60, minute: minutes % 60
-            ))
+        guard let arrivalDay = calendar.date(from: DateComponents(year: raw.year, month: raw.month, day: raw.day)),
+              let departureDay = calendar.date(byAdding: .day, value: raw.departureDayOffset, to: arrivalDay) else {
+            return nil
         }
 
+        func moment(minutes: Int, on day: Date) -> Date? {
+            calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day)
+        }
+
+        let lead = raw.isEmbarkation ? (embarkLeadMinutes ?? leadMinutes) : leadMinutes
         let arrivalMinutes = raw.arrivalMinutes ?? 8 * 60
         let departureMinutes = raw.departureMinutes ?? 17 * 60
-        let allAboardMinutes = max(departureMinutes - leadMinutes, arrivalMinutes + 30)
 
-        guard let arrival = moment(minutes: arrivalMinutes),
-              let allAboard = moment(minutes: allAboardMinutes) else { return nil }
+        guard let arrival = moment(minutes: arrivalMinutes, on: arrivalDay),
+              let departure = moment(minutes: departureMinutes, on: departureDay) else { return nil }
+
+        let allAboard = max(
+            departure.addingTimeInterval(-Double(lead) * 60),
+            arrival.addingTimeInterval(30 * 60)
+        )
         return (arrival, allAboard)
     }
 
@@ -157,7 +234,12 @@ final class ImportItineraryViewModel {
     func updateLeadMinutes() {
         for index in stops.indices {
             guard let zone = stops[index].timeZone,
-                  let times = Self.times(for: stops[index].raw, in: zone, leadMinutes: leadMinutes) else { continue }
+                  let times = Self.times(
+                    for: stops[index].raw,
+                    in: zone,
+                    leadMinutes: leadMinutes,
+                    embarkLeadMinutes: boardingLeadMinutes
+                  ) else { continue }
             stops[index].allAboardAt = times.allAboard
         }
     }
@@ -186,17 +268,24 @@ final class ImportItineraryViewModel {
 
         stage = .importing
         errorMessage = nil
+        warningMessage = nil
         do {
             let calendar = Calendar.current
-            let start = calendar.startOfDay(for: chosen.compactMap(\.arrivalAt).min() ?? Date())
-            let end = calendar.startOfDay(for: chosen.compactMap(\.allAboardAt).max() ?? start)
+            func day(_ parts: RawDay?) -> Date? {
+                guard let parts else { return nil }
+                return calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day))
+            }
+
+            // The sailing dates on a confirmation are exact. Otherwise use the first and last port.
+            let start = day(sailingStart) ?? calendar.startOfDay(for: chosen.compactMap(\.arrivalAt).min() ?? Date())
+            let end = day(sailingEnd) ?? calendar.startOfDay(for: chosen.compactMap(\.allAboardAt).max() ?? start)
             let ship = shipName.trimmingCharacters(in: .whitespaces)
 
             try await tripService.addTrip(NewTrip(
                 name: name,
                 shipName: ship.isEmpty ? nil : ship,
                 startDate: start,
-                endDate: end
+                endDate: max(start, end)
             ))
             let trips = try await tripService.fetchTrips()
             guard let trip = trips.filter({ $0.name == name }).max(by: { $0.createdAt < $1.createdAt }) else {
@@ -208,17 +297,23 @@ final class ImportItineraryViewModel {
             for stop in chosen {
                 guard let place = stop.place, let zone = stop.timeZone,
                       let arrival = stop.arrivalAt, let allAboard = stop.allAboardAt else { continue }
+
+                // The port is saved under the city name, with the country in its own field
+                let typed = PortNaming.parts(from: stop.displayName)
+                let city = typed.city.isEmpty ? (place.locality ?? place.name) : typed.city
+                let country = place.country ?? typed.country
+
                 do {
                     let port = try await portService.addPort(NewPort(
                         tripId: trip.id,
-                        name: place.name,
-                        country: place.country,
+                        name: PortNaming.savedName(city: city, country: country),
+                        country: country,
                         latitude: place.latitude,
                         longitude: place.longitude,
                         timeZone: zone.identifier,
                         arrivalAt: arrival,
                         allAboardAt: allAboard,
-                        notes: nil
+                        notes: note(for: stop)
                     ))
                     saved += 1
                     if alertsAllowed { await notificationService.schedule(for: port) }
@@ -227,11 +322,43 @@ final class ImportItineraryViewModel {
                 }
             }
             guard saved > 0 else { throw ItineraryImportError.saveFailed }
+
+            // The included items are saved last. A problem here must not undo the trip.
+            let chosenPerks = perks.filter(\.include)
+            if !chosenPerks.isEmpty {
+                do {
+                    try await perkService.addPerks(chosenPerks.map {
+                        NewTripPerk(tripId: trip.id, title: $0.title, detail: $0.detail, quantity: $0.quantity)
+                    })
+                } catch {
+                    warningMessage = "Your trip and ports were imported, but the included items couldn’t be saved. You can add them from the trip’s Included screen."
+                }
+            }
             return true
         } catch {
             errorMessage = (error as? ItineraryImportError)?.errorDescription ?? UserFacingError.message(for: error)
             stage = .preview
             return false
         }
+    }
+
+    // A short note saved on the port itself
+    private func note(for stop: ImportedStop) -> String? {
+        if stop.raw.isEmbarkation {
+            guard let lead = boardingLeadMinutes else { return "Embarkation port." }
+            return "Embarkation port. Be onboard \(Self.durationText(lead)) before departure."
+        }
+        if stop.raw.isTender {
+            return "Tender port: small boats take you ashore, so allow extra time."
+        }
+        return nil
+    }
+
+    static func durationText(_ minutes: Int) -> String {
+        if minutes % 60 == 0 {
+            let hours = minutes / 60
+            return hours == 1 ? "1 hour" : "\(hours) hours"
+        }
+        return "\(minutes) minutes"
     }
 }

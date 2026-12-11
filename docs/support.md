@@ -4,7 +4,7 @@ title: Support
 
 # Cruise Companion Support
 
-Need help? Email **[YOUR-EMAIL]** and include your iPhone model and iOS version.
+Need help? Email **contact@gleamwavestudio.com** and include your iPhone model and iOS version.
 
 ## Common questions
 

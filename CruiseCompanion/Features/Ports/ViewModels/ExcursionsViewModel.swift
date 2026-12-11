@@ -13,6 +13,7 @@ final class ExcursionsViewModel {
 
     let port: Port
     private let service: any ExcursionServiceProtocol
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
 
     // The default service is created here, inside the initializer, which runs on the main actor
     init(port: Port, service: (any ExcursionServiceProtocol)? = nil) {
@@ -26,13 +27,25 @@ final class ExcursionsViewModel {
         excursions.filter(\.isBooked).compactMap(\.cost).reduce(0, +)
     }
 
+    // Starts the first load without tying it to a view's lifetime, so SwiftUI cancelling a
+    // view's task can never leave the screen stuck on "Loading". Safe to call repeatedly.
+    func startLoading() {
+        guard loadTask == nil else { return }
+        loadTask = Task { [weak self] in
+            await self?.load()
+            self?.loadTask = nil
+        }
+    }
+
     func load() async {
         if state.value == nil { state = .loading }
         do {
             state = .loaded(try await service.fetchExcursions(portId: port.id))
         } catch is CancellationError {
+            if state.isLoading { state = .idle }
             return
         } catch let urlError as URLError where urlError.code == .cancelled {
+            if state.isLoading { state = .idle }
             return
         } catch {
             state = .error(error)

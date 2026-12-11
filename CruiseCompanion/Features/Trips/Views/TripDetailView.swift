@@ -4,6 +4,7 @@
 //
 //  Created by Jonathan Smith on 10/19/26.
 //
+
 import SwiftUI
 import PhotosUI
 import Kingfisher
@@ -75,6 +76,9 @@ struct TripDetailView: View {
                 ShipTrackingCard(shipName: ship)
                     .cardRow(top: 14, bottom: 6)
             }
+
+            includedLink
+                .cardRow(top: 14, bottom: 6)
 
             packingLink
                 .cardRow(top: 6, bottom: 24)
@@ -310,6 +314,39 @@ struct TripDetailView: View {
         .buttonStyle(.plain)
         .foregroundStyle(Color.accentColor)
         .cardStyle()
+    }
+
+    private var includedLink: some View {
+        ZStack {
+            HStack(spacing: Theme.Spacing.medium) {
+                Image(systemName: "gift.fill")
+                    .font(.title2)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Included with Your Cruise")
+                        .font(.headline)
+                    Text("Packages and credits from your booking")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .cardStyle()
+            .accessibilityElement(children: .combine)
+
+            NavigationLink {
+                PerksView(trip: trip, access: access)
+            } label: {
+                EmptyView()
+            }
+            .opacity(0)
+            .accessibilityHidden(true)
+        }
     }
 
     private var packingLink: some View {

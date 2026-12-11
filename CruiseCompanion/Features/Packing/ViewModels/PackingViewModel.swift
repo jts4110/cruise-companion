@@ -39,6 +39,7 @@ final class PackingViewModel {
 
     let trip: Trip
     private let service: any PackingServiceProtocol
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
 
     // The default service is created here, inside the initializer, which runs on the main actor
     init(trip: Trip, service: (any PackingServiceProtocol)? = nil) {
@@ -64,13 +65,25 @@ final class PackingViewModel {
         }
     }
 
+    // Starts the first load without tying it to a view's lifetime, so SwiftUI cancelling a
+    // view's task can never leave the screen stuck on "Loading". Safe to call repeatedly.
+    func startLoading() {
+        guard loadTask == nil else { return }
+        loadTask = Task { [weak self] in
+            await self?.load()
+            self?.loadTask = nil
+        }
+    }
+
     func load() async {
         if state.value == nil { state = .loading }
         do {
             state = .loaded(try await service.fetchItems(tripId: trip.id))
         } catch is CancellationError {
+            if state.isLoading { state = .idle }
             return
         } catch let urlError as URLError where urlError.code == .cancelled {
+            if state.isLoading { state = .idle }
             return
         } catch {
             state = .error(error)

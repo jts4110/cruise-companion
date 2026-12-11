@@ -74,6 +74,7 @@
 			membershipExceptions = (
 				AllAboardLiveActivity.swift,
 				AllAboardWidget.swift,
+				WidgetStyle.swift,
 			);
 			target = E1493D12307E6751005A2135 /* CruiseCompanion */;
 		};

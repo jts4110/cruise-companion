@@ -34,16 +34,31 @@ final class ShipTrackingViewModel {
         }
     }
 
-    // The server explains what went wrong in plain words, so show that when it is available
+    // The server explains what went wrong in plain words, so show that when it is available.
+    // Debug builds add the step and the status code, which makes problems easy to report.
     static func message(for error: Error) -> String {
-        if case FunctionsError.httpError(_, let data) = error,
-           let body = try? JSONDecoder().decode(ServerMessage.self, from: data) {
-            return body.error
+        guard case FunctionsError.httpError(_, let data) = error,
+              let body = try? JSONDecoder().decode(ServerMessage.self, from: data) else {
+            return UserFacingError.message(for: error)
         }
-        return UserFacingError.message(for: error)
+
+        var text = body.error
+        #if DEBUG
+        let step = body.step ?? "unknown"
+        let status = body.upstreamStatus.map(String.init) ?? "none"
+        text += " [step: \(step), VesselAPI status: \(status)]"
+        #endif
+        return text
     }
 }
 
 private struct ServerMessage: Decodable {
     let error: String
+    let step: String?
+    let upstreamStatus: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case error, step
+        case upstreamStatus = "upstream_status"
+    }
 }
